@@ -1,8 +1,8 @@
-FROM debian:stable-slim@sha256:fbfb4059d2127120aa05b6e6064523d2102552f0cf0026ddf0701c12f1f8f3e0
+FROM debian:stable-slim@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG GH_VERSION="2.104.0"
+ARG GH_VERSION="2.105.0"
 ARG TARGETARCH
 
 # hadolint ignore=DL3008
@@ -54,13 +54,13 @@ ENV PATH=$PNPM_HOME/bin:$PNPM_HOME:$PATH
 RUN set -eux; \
     corepack enable; \
     attempt=1; \
-    until corepack prepare pnpm@12.21.0 --activate; do \
+    until corepack prepare pnpm@12.23.0 --activate; do \
         if [ "$attempt" -ge 5 ]; then echo "corepack prepare failed after $attempt attempts" >&2; exit 1; fi; \
         echo "corepack prepare attempt $attempt failed; retrying in 15s"; \
         attempt=$((attempt+1)); sleep 15; \
     done; \
     attempt=1; \
-    until pnpm install -g @earendil-works/pi-coding-agent@1.5.2; do \
+    until pnpm install -g @earendil-works/pi-coding-agent@1.6.0; do \
         if [ "$attempt" -ge 5 ]; then echo "pnpm install failed after $attempt attempts" >&2; exit 1; fi; \
         echo "pnpm install attempt $attempt failed; retrying in 15s"; \
         attempt=$((attempt+1)); sleep 15; \
@@ -73,10 +73,10 @@ RUN set -eux; \
 COPY pi/models.json /etc/harness/pi-defaults/models.json
 
 # Install mise (polyglot version manager)
-# Checksums from: https://github.com/jdx/mise/releases/download/v2026.11.8/SHASUMS256.txt
-ENV MISE_VERSION=2026.11.8
-ENV MISE_AMD64_SHA256=32b6abe844efa43d37d7ac4ed21d2ec41e9479d66feb19b0db8d2c548cd6e36d
-ENV MISE_ARM64_SHA256=0de1450dcc3f838e372e05e8c5231423760ad3f22d14275ef340bc0a250303ce
+# Checksums from: https://github.com/jdx/mise/releases/download/v2026.11.12/SHASUMS256.txt
+ENV MISE_VERSION=2026.11.12
+ENV MISE_AMD64_SHA256=9c12c24f5eac6b6357e5265e2629166cc3005459037f5d747680a99e375ff2ab
+ENV MISE_ARM64_SHA256=52f4a75495bde5571d5d0a45b4d9b5227c2c099b92f9be85328569e67b12c553
 RUN set -eux && \
     ARCH="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     case "${ARCH}" in \
