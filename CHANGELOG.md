@@ -1,5 +1,48 @@
 # Changelog
 
+## [1.14.2] - 2026-11-29
+
+### Summary
+
+Dependency-refresh release centered on the three wrapped agents: hermes-agent v0.23.1 → v0.23.3 (two stability rollups, including a High-severity fix for Bot Desktop's screen env file inside docker/ssh terminal backends), pi 1.5.0 → 1.6.0 (GPT-6.2 Astra/Sol, `pi auth login` from the shell, Anthropic message threads, and a large tool-reliability fix batch), and opencode 1.19.5 → 1.19.6 (oversized-image handling). Also refreshes the weekly sweep pins — pnpm, mise, gh, uv, the egress-proxy squid pin (apt drift), and the debian base digest.
+
+### Dependency Updates
+
+- updated hermes-agent from v0.23.1 to v0.23.3
+- updated @earendil-works/pi-coding-agent from 1.5.0 to 1.6.0
+- updated opencode-ai from 1.19.5 to 1.19.6
+- updated pnpm from 12.18.0 to 12.23.0
+- updated mise from 2026.11.4 to 2026.11.12
+- updated gh from 2.103.3 to 2.105.0
+- updated uv from 0.13.7 to 0.13.9
+- updated egress-proxy squid from 6.13-2+deb13u3 to 6.13-2+deb13u4 (apt drift)
+- updated the debian:stable-slim base digest (weekly rotation)
+
+### Upstream Release Notes
+
+#### @earendil-works/pi-coding-agent 1.5.0 → 1.6.0
+
+**1.5.1** — `pi auth login/logout <provider>` signs in from the shell without starting a session (with `--api-key` and `--no-browser` options); idle prompt-cache warming keeps eligible caches warm up to 30 minutes between runs; Anthropic requests use message threads (only new messages sent, full-request fallback); Mermaid gains pie charts, author styles, and clickable labels; Microsoft-Decision-1 classifiers via GitHub Copilot; `pi update --extensions` prints per-package change summaries. Breaking for extensions: grep context lines no longer go through `GrepOperations.readFile` (field kept, deprecated); OpenAI-compatible endpoints no longer receive `"tools": []` when all tools are disabled — fixes vLLM 0.20+ 400s, `compat.requiresToolsWithToolHistory: true` restores the old shape for proxies that need it. Notable fixes: grep `glob` now resolves relative to `path`; the read tool streams files instead of loading them whole; the edit tool no longer rewrites untouched line endings in mixed-CRLF files; MCP OAuth token-refresh and Windows-installer fixes.
+
+**1.5.2** — fork a session whose original folder was moved or deleted into the current folder (interactive Continue/Fork/Cancel at startup, `/resume`, `/import`, and `ctx.switchSession()`), so later resumes stop asking; `/import` no longer leaves duplicate session copies; Anthropic OAuth reports the current Claude Code version.
+
+**1.6.0** — GPT-6.2 Astra and GPT-6.2 Sol on the `openai`, `azure`, and `openai-codex` providers, with Sol the new default for all three; `undici` updated for six security advisories; the find tool's path patterns are now relative to the search directory (like grep's `glob`); Anthropic message threads on for any `api.anthropic.com` baseUrl; the llama.cpp extension's default port moves to 9931. Notable fixes: provider failures that report only a socket error (`read ECONNRESET`, `write EPIPE`) or "Connection closed." now trigger automatic retries; the OpenAI Codex 60-minute WebSocket limit retries on a fresh connection instead of failing the turn; RPC mode fixes (double `session_start`, dropped extension events); search pickers highlight the top match instead of whichever row was scrolled to.
+
+#### opencode-ai 1.19.5 → 1.19.6
+
+**1.19.6** — sessions whose image history passes 25 MiB replace the oldest images with a placeholder instead of sending oversized requests; a too-large-request provider error starts compaction and a retry instead of failing the turn; Desktop offers the OpenCode 2.0 upgrade (downloads in the background, installs only when you choose — sessions, projects, and settings are kept).
+
+#### hermes-agent v0.23.1 → v0.23.3
+
+**v0.23.2** — patch rollup of ~1,989 PRs since v0.23.1 (full curated notes ship with v0.24.0). Highlights listed in the release body: durable subagents that survive a gateway restart and can be continued on their own conversation, one prompt-cache clock per session, `hermes fallback check` for fallback-chain readiness, one-time browser_vault codes entered from Telegram and Discord, the Gemini Interactions API by default for Gemini 3+, fast mode for Claude Mythos 5.2, per-job cron options, new plugin APIs (`ctx.fork_session`, `ctx.redact_text()`, `ctx.register_idle_task`), and a slimmer macOS bundle that installs Chromium on first use. Security: GHSA-p22p-9ph6-gmrh (CVE-2026-130164, High) — Bot Desktop's screen env file is now allowlisted and validated when running inside `docker` or `ssh` terminal backends. RC fixes: Desktop no longer loses or scrambles typed input while starting and resuming, a reconnect mid-reply shows the reply once and in full, and exiting the CLI during its startup update check no longer leaves `git` running.
+
+**v0.23.3** — patch rollup of ~370 PRs since v0.23.2 (full curated notes with v0.24.0). Highlights listed in the release body: one prompt-cache lifecycle controller (warming through long tool runs, compaction of idle chats before the 1-hour cache expires), compaction archives the tool results it drops, the proactive tool-result prune is on by default, a one-question first-run CLI setup with the free tier included, GPT-6.2 Astra and Sol on OpenRouter and Nous Portal, the Linux AppImage agent payload runs from a stable per-build copy, the storage layer splits behind a persistence interface, and dependency security bumps (oauthlib, opentelemetry, tornado).
+
+### Changes
+
+- dcd5982 deps: bump pi 1.5.2->1.6.0, opencode 1.19.5->1.19.6, pnpm 12.21.0->12.23.0, mise 2026.11.8->2026.11.12, gh 2.104.0->2.105.0, uv 0.13.8->0.13.9, hermes v0.23.1->v0.23.3, debian digest (7-day cooldown) (#229)
+- c76b56b deps: bump pi 1.5.0->1.5.2, pnpm 12.18.0->12.21.0, mise 2026.11.4->2026.11.8, gh 2.103.3->2.104.0, uv 0.13.7->0.13.8 (7-day cooldown) (#228)
+
 ## [1.14.1] - 2026-11-20
 
 ### Summary
