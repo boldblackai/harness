@@ -49,7 +49,7 @@ RUN set -eux && \
 COPY --from=uv-src /uv /usr/local/bin/uv
 
 # Managed CPython for the hermes venv. python-build-standalone bundles its own
-# SQLite (3.14.8 ships 3.53.1), which decouples hermes from the system
+# SQLite (3.14.10 ships 3.54.1), which decouples hermes from the system
 # libsqlite3 (Debian trixie: 3.46.1 — exposed to the WAL-reset corruption bug
 # fixed upstream in 3.51.3, 2026-03-13, backported only to 3.50.7/3.44.6).
 # Install dir must be world-readable so the venv's python symlink resolves
@@ -112,9 +112,9 @@ COPY hermes-uv-overrides.txt /tmp/hermes-uv-overrides.txt
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         python3-dev build-essential git libffi-dev libolm-dev \
-    && uv python install --no-cache 3.14.8 \
+    && uv python install --no-cache 3.14.10 \
     && git clone --depth 1 --branch v0.23.5 https://github.com/NousResearch/hermes-agent.git /opt/hermes-agent \
-    && uv venv /opt/hermes-agent/venv --python 3.14.8 \
+    && uv venv /opt/hermes-agent/venv --python 3.14.10 \
     # telegram + stt-whisper are upstream's own extras: python-telegram-bot
     # 22.8 (with [webhooks], matching upstream's pin) and faster-whisper 1.2.1
     # now ride the project's pins instead of hand-maintained side pins. The
