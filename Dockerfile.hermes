@@ -1,5 +1,5 @@
 ARG BASE_IMAGE=ghcr.io/boldblackai/harness:latest
-ARG UV_DIGEST=sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d
+ARG UV_DIGEST=sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f
 
 FROM ghcr.io/astral-sh/uv@${UV_DIGEST} AS uv-src
 
@@ -7,11 +7,11 @@ FROM ${BASE_IMAGE}
 
 USER root
 
-ARG UV_VERSION=0.13.9
-ARG UV_DIGEST=sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d
-ARG COSIGN_VERSION=3.1.4
-ARG COSIGN_AMD64_SHA256=424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa
-ARG COSIGN_ARM64_SHA256=ade83b7aac62e131cacfe96d958948b2150cc9efec46a570a2649b8e27dedad2
+ARG UV_VERSION=0.13.10
+ARG UV_DIGEST=sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f
+ARG COSIGN_VERSION=3.1.6
+ARG COSIGN_AMD64_SHA256=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+ARG COSIGN_ARM64_SHA256=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
 ARG TARGETARCH
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -49,7 +49,7 @@ RUN set -eux && \
 COPY --from=uv-src /uv /usr/local/bin/uv
 
 # Managed CPython for the hermes venv. python-build-standalone bundles its own
-# SQLite (3.14.8 ships 3.53.1), which decouples hermes from the system
+# SQLite (3.14.10 ships 3.54.1), which decouples hermes from the system
 # libsqlite3 (Debian trixie: 3.46.1 — exposed to the WAL-reset corruption bug
 # fixed upstream in 3.51.3, 2026-03-13, backported only to 3.50.7/3.44.6).
 # Install dir must be world-readable so the venv's python symlink resolves
@@ -112,9 +112,9 @@ COPY hermes-uv-overrides.txt /tmp/hermes-uv-overrides.txt
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         python3-dev build-essential git libffi-dev libolm-dev \
-    && uv python install --no-cache 3.14.8 \
-    && git clone --depth 1 --branch v0.23.3 https://github.com/NousResearch/hermes-agent.git /opt/hermes-agent \
-    && uv venv /opt/hermes-agent/venv --python 3.14.8 \
+    && uv python install --no-cache 3.14.10 \
+    && git clone --depth 1 --branch v0.23.5 https://github.com/NousResearch/hermes-agent.git /opt/hermes-agent \
+    && uv venv /opt/hermes-agent/venv --python 3.14.10 \
     # telegram + stt-whisper are upstream's own extras: python-telegram-bot
     # 22.8 (with [webhooks], matching upstream's pin) and faster-whisper 1.2.1
     # now ride the project's pins instead of hand-maintained side pins. The
