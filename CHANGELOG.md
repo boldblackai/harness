@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.14.3] - 2026-12-06
+
+### Summary
+
+Dependency-refresh release centered on the two wrapped agents that moved this week: hermes-agent v0.23.3 → v0.23.5 (two stability rollups) and pi 1.6.0 → 1.7.0 (terminal session resume via the OSC 7577 protocol, codemode image generation, and GitHub Copilot prompt-cache preservation). Also refreshes the weekly sweep pins — pnpm, mise, gh, uv, cosign, and the managed CPython for the hermes venv (3.14.8 → 3.14.10).
+
+### Dependency Updates
+
+- updated @earendil-works/pi-coding-agent from 1.6.0 to 1.7.0
+- updated hermes-agent from v0.23.3 to v0.23.5
+- updated pnpm from 12.23.0 to 12.24.0
+- updated mise from 2026.11.12 to 2026.11.14
+- updated gh from 2.105.0 to 2.106.0
+- updated uv from 0.13.9 to 0.13.10
+- updated cosign from 3.1.4 to 3.1.6
+- updated the managed CPython for the hermes venv from 3.14.8 to 3.14.10
+
+### Upstream Release Notes
+
+#### @earendil-works/pi-coding-agent 1.6.0 → 1.7.0
+
+**1.6.1** — Decision models callable from codemode `models.classify()` (GitHub Copilot's `gpt-6-luna-decisions`, Radius classifiers, with the provider `responseId` in results); one setting per transcript notice under `/settings` (cache misses, cache warming, compaction costs, reasoning drops) replacing the single `showCacheMissNotices` — breaking for extensions that read that setting; a `blockedKind` option on `ctx.ui.select()`/`confirm()`/`input()` so extension dialogs report as permission, question, or login program status. Notable fixes: sessions with ~120k+ entries after the last compaction failing to load (stack overflow), the `xhigh` thinking level for Gemini 4 Hydrogen/Neon on `google`/`google-vertex`, bash output ending with a 50KB+ line showing `(no output)`, and closing the Windows terminal window leaving bash-tool commands running (SIGHUP now handled, `taskkill` awaited before exit).
+
+**1.7.0** — Terminal session resume through the Program Resume Protocol (OSC 7577): in terminals that support it, pi reports `pi --session <id>` with the original profile, tool restrictions, and instructions (plus `--agent-dir` for non-default config dirs), so a restarted terminal reopens the session exactly as it was; image generation in codemode (Radius models, or `aspectRatio`/`size` for OpenRouter image models); GitHub Copilot prompt caching preserved when changing thinking levels on supported Claude 5.x and GPT-6 models, kept across tool changes on Claude 5.x, with cache warming on Copilot Claude. Breaking: install/update telemetry reporting removed (`enableInstallTelemetry`, `PI_TELEMETRY`). Notable fixes: an invalid `models.json` now reported as a diagnostic in print/JSON/RPC modes instead of surfacing as `Model not found` or `No API key found`; `/llama` downloading the typed query instead of the highlighted result; key hints naming hardcoded keys instead of remapped bindings; Windows Ctrl+Break leaving the terminal in the alternate screen.
+
+#### hermes-agent v0.23.3 → v0.23.5
+
+**v0.23.4** — Patch rollup of ~229 PRs since v0.23.3 (full curated notes ship with v0.24.0). Highlights listed in the release body: `hermes gateway migrate --backends` to move an old serve/dashboard backend onto the gateway, `hermes plugins config` to edit a plugin's settings from the terminal, approval cards in Desktop for a sandbox's folder and site requests, gateway clients announcing who they are so plugins can see which client sent a turn, a long run of Desktop streaming and transcript performance work, and configurable skill index description length (`skills.index_desc_limit`).
+
+**v0.23.5** — Patch rollup of ~338 PRs since v0.23.4 (full curated notes ship with v0.24.0). Highlights listed in the release body: the CLI and TUI support the OSC 7577 program resume protocol, idle gateway chats compact in the background on every route, `read_file` tails with a negative offset and lists directories, `search_files` says when a content search is the whole answer, a bounded default-plugins preflight before the local gateway starts, plugin OAuth entries that can pin their redirect URI, the Solstice provider moved to the stateless Interactions API, and a series of fixes that keep plugin work bound to the right profile when a profile is renamed, moved, or removed.
+
+### Changes
+
+- a3f656a deps: bump pi 1.6.0->1.7.0, pnpm 12.23.0->12.24.0, mise 2026.11.12->2026.11.14, gh 2.105.0->2.106.0, uv 0.13.9->0.13.10, hermes v0.23.3->v0.23.5, cosign 3.1.4->3.1.6, cpython 3.14.8->3.14.10 (7-day cooldown) (#231)
+
 ## [1.14.2] - 2026-11-29
 
 ### Summary
