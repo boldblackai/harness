@@ -1,5 +1,5 @@
 ARG BASE_IMAGE=ghcr.io/boldblackai/harness:latest
-ARG UV_DIGEST=sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f
+ARG UV_DIGEST=sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af
 
 FROM ghcr.io/astral-sh/uv@${UV_DIGEST} AS uv-src
 
@@ -7,8 +7,8 @@ FROM ${BASE_IMAGE}
 
 USER root
 
-ARG UV_VERSION=0.13.10
-ARG UV_DIGEST=sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f
+ARG UV_VERSION=0.13.13
+ARG UV_DIGEST=sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af
 ARG COSIGN_VERSION=3.1.6
 ARG COSIGN_AMD64_SHA256=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
 ARG COSIGN_ARM64_SHA256=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
@@ -113,7 +113,7 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         python3-dev build-essential git libffi-dev libolm-dev \
     && uv python install --no-cache 3.14.10 \
-    && git clone --depth 1 --branch v0.23.5 https://github.com/NousResearch/hermes-agent.git /opt/hermes-agent \
+    && git clone --depth 1 --branch v1.0.1 https://github.com/NousResearch/hermes-agent.git /opt/hermes-agent \
     && uv venv /opt/hermes-agent/venv --python 3.14.10 \
     # telegram + stt-whisper are upstream's own extras: python-telegram-bot
     # 22.8 (with [webhooks], matching upstream's pin) and faster-whisper 1.2.1
