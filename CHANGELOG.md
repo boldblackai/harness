@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.15.0] - 2026-12-12
+
+### Summary
+
+Dependency-refresh release centered on hermes-agent's 1.0 major: the wrapped agent moves v0.23.5 → v1.0.1 — the Olympus Release (fully redesigned Desktop and Webapp on by default, a self-managing prompt cache, messaging channels added live without a restart) plus the v0.23.6 and v1.0.1 patch rollups — taken under the 2026-12-12 owner ruling that the 1.0 major is eligible despite the sweep cooldown (v1.0.2 ruled out as desktop-only changes). Also refreshes the weekly sweep pins: pi 1.7.0 → 1.8.0 (the stateless MCP 2026-07-28 revision, codemode image generation on OpenRouter `POST /images` models), pnpm, mise, gh, and uv.
+
+### Dependency Updates
+
+- updated @earendil-works/pi-coding-agent from 1.7.0 to 1.8.0
+- updated hermes-agent from v0.23.5 to v1.0.1
+- updated pnpm from 12.24.0 to 12.27.0
+- updated mise from 2026.11.14 to 2026.12.3
+- updated gh from 2.106.0 to 2.106.1
+- updated uv from 0.13.10 to 0.13.13
+
+### Upstream Release Notes
+
+#### @earendil-works/pi-coding-agent 1.7.0 → 1.8.0
+
+**1.8.0** — Speaks the stateless MCP `2026-07-28` revision with servers that reject `initialize` (existing servers unaffected); a published JSON schema for `mcp.json` for editor validation and completion; `/model` lists unloaded llama.cpp models from the Hugging Face cache and `--models-dir` when the router autoloads; codemode image generation reaches OpenRouter image models served only on `POST /images`; `pi.appendUsage()` lets extensions record model usage the session's messages do not carry. Breaking: on Windows Git Bash, `getShellConfig()` passes the command through `commandTransport: "env"` (extensions must set `SHELL_COMMAND_ENV_VAR`); `SessionManager.open(path)` without `sessionDir` creates new sessions in the session cwd's default directory; the OpenRouter chat-completions image API is renamed `openrouter-chat-images` (`openrouter-images` now means `POST /images`; models saved by 1.7.0 migrate on load). Notable fixes: `cross-spawn` 7.1.2 (command injection through `cmd.exe` batch files, GHSA-ghv9-86vm-4v8m) and `minimatch` 11.0.9 (glob expansions over 100,000 patterns fail instead of hanging); bash commands longer than ~8 KB running partly with exit code 0 under Git Bash; shifted characters (uppercase, `"`, `:`) not typed in dialogs on xterm `modifyOtherKeys`/Kitty terminals; pi exiting without session cleanup when its terminal goes away without SIGHUP; HTML export dropping `$` from the session cost.
+
+#### hermes-agent v0.23.5 → v1.0.1
+
+**v0.23.6** — Patch rollup of ~586 PRs since v0.23.5. Feishu/Lark, QQ Bot, DingTalk and Weixin now run as plugins instead of in core (existing homes get the plugin installed automatically; Feishu installs by default and stays idle until configured); the ByteRover and RetainDB memory providers are removed.
+
+**v1.0.0 — The Olympus Release** — The fully redesigned Hermes Desktop and Webapp, on by default (classic layout one switch away); Hermes Cloud machines appear on the Machines page on their own after a Nous sign-in, with whole-agent backup and transfer in two clicks. Hermes now behaves like software that stays: runs at login, adds a messaging channel within seconds without a restart, and restarts only after your work completes. A self-managing prompt cache keeps a chat's cache warm only while that is cheaper than re-sending, with a live countdown in `/usage`. Subagents stopped by a restart, crash or usage limit can be continued in place (`delegation.auto_resume: true` does it automatically); `/mcp` steers every MCP server from one screen; group chats run on gateways, span computers, and seat bots added mid-conversation; setup asks one question with a free model and no account; the plugin catalog nearly tripled to 2,918 entries. Turns Hermes starts on its own refuse merges, releases and pushes to `main` by default. New frontier models: Gemini 4 Neon/Hydrogen/Carbon, GPT-6.2 Astra and Sol, Claude Mythos 5.2 with `/fast`.
+
+**v1.0.1** — Patch rollup of ~311 PRs since v1.0.0: plain MCP installs gain unified status, disable and remove across Desktop, the TUI and the classic CLI; a Stable/Canary/Main update-channel picker for the Webapp and remote hosts; a unified Settings › Models page; in-place migration of Desktop source installs to Stable bundles; llama.cpp engines install on demand instead of shipping in desktop bundles; the docs site rebuilt on Fumadocs, with a dompurify security bump (GHSA-hrxw-jjj6-2g2j).
+
+### Changes
+
+- 18abc09 deps: bump pi 1.7.0->1.8.0, pnpm 12.24.0->12.27.0, mise 2026.11.14->2026.12.3, gh 2.106.0->2.106.1, uv 0.13.10->0.13.13, hermes v0.23.5->v1.0.1 (7-day cooldown; hermes by owner ruling) (#234)
+
 ## [1.14.3] - 2026-12-06
 
 ### Summary
