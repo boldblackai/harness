@@ -202,6 +202,11 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           build-args: BASE_IMAGE=ghcr.io/${{ github.repository }}:${{ env.SHORT_SHA }}
+          # Workflow token for the uv attestation lookup in Dockerfile.hermes
+          # (#236): BuildKit secret mount — tmpfs, never in a layer or build
+          # history. Variants whose Dockerfile does not mount it ignore it.
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
           outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=true
           file: Dockerfile.${{ matrix.variant }}
           sbom: true

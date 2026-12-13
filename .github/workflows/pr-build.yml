@@ -55,6 +55,10 @@ jobs:
           push: true
           build-args: BASE_IMAGE=localhost:5000/harness:base
           tags: localhost:5000/harness:hermes
+          # Workflow token for the uv attestation lookup (#236): BuildKit
+          # secret mount — tmpfs, never in a layer or build history.
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
 
       - name: Build egress-proxy image
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7

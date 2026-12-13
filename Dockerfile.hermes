@@ -56,10 +56,26 @@ COPY --from=uv-src /uv /usr/local/bin/uv
 # for the runtime `harness` user.
 ENV UV_PYTHON_INSTALL_DIR=/usr/local/share/uv/python
 
-RUN set -eux && \
+# The attestation lookup is the verify chain's only api.github.com request,
+# and the only one exposed to GitHub's per-IP unauthenticated REST limit
+# (60 req/h — runners share Azure IPs with other tenants, so the bucket is
+# routinely pre-spent; #236: the 403 outlives the fetch-retry bound, which
+# cannot ride out an hourly window). CI mounts the workflow's ephemeral
+# GITHUB_TOKEN as a BuildKit secret and fetch-retry sends it as a Bearer
+# header on this one request (authenticated limit: 5,000 req/h per token).
+# Secret mounts are tmpfs — the token lands in no layer and no build
+# history — and it never crosses a set -x traced line: the helper reads the
+# secret file itself, while this traced command line carries only its path.
+# Without the secret (local builds) the fetch stays unauthenticated, and an
+# invalid token fails fast as non-transient 401 — verification stays
+# fail-closed either way. The bundle URL (Azure blob) is fetched without the
+# token: a GitHub credential must never ride a third-party host.
+RUN --mount=type=secret,id=github_token \
+    set -eux && \
     bash /tmp/fetch-retry.sh /tmp/uv-attestations.json \
         "https://api.github.com/repos/astral-sh/uv/attestations/${UV_DIGEST}" \
-        -H "Accept: application/vnd.github+json" && \
+        -H "Accept: application/vnd.github+json" \
+        --auth-header-file /run/secrets/github_token && \
     BUNDLE_URL=$(jq -r '.attestations[0].bundle_url // .attestations[0].bundle' /tmp/uv-attestations.json) && \
     if echo "${BUNDLE_URL}" | grep -q '^https\?://'; then \
         bash /tmp/fetch-retry.sh /tmp/uv-bundle.json.sn "${BUNDLE_URL}" && \
