@@ -177,6 +177,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      # Guard for the App-token mint below: the secrets context is not
+      # allowed in step `if` conditions, so a boolean is materialized here.
+      # The App key itself rides only the mint step's `with:`.
+      HAS_APP_CREDS: ${{ secrets.GH_APP_ID != '' && secrets.GH_APP_SECRET != '' }}
 
     steps:
       - name: Checkout
@@ -195,6 +200,14 @@ jobs:
       - name: Extract short SHA
         run: echo "SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_ENV"
 
+      - name: Mint read-only GitHub App token
+        id: app-token
+        if: env.HAS_APP_CREDS == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_SECRET }}
+
       - name: Build and push by digest
         id: build
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7
@@ -202,6 +215,16 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           build-args: BASE_IMAGE=ghcr.io/${{ github.repository }}:${{ env.SHORT_SHA }}
+          # Zero-permission, 1-hour, org-owned App installation token for the
+          # uv attestation lookup in Dockerfile.hermes (#236): minted fresh
+          # per run and revoked when the job ends, so the job-scoped
+          # GITHUB_TOKEN never enters a RUN. Where the App secrets are not
+          # visible (fork pull_request runs), fall back to the read-only
+          # workflow token. BuildKit secret mount — tmpfs, never in a layer
+          # or build history. Variants whose Dockerfile does not mount it
+          # ignore it.
+          secrets: |
+            github_token=${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=true
           file: Dockerfile.${{ matrix.variant }}
           sbom: true
