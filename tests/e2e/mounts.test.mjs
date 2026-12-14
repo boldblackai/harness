@@ -790,6 +790,58 @@ test("hermes interactive (no --ephemeral) creates persistence dir and mounts", (
   );
 });
 
+test("freehand interactive (no --ephemeral) creates persistence dir and mounts", () => {
+  // FreehandAdapter.persistMounts() returns a single mount, same shape as
+  // hermes':
+  //   '' -> /home/harness/.freehand
+  // The empty hostSubpath means the persist root itself is mounted
+  // directly (freehand keeps auth, config, sessions and trust answers
+  // under that one root).
+  const which = spawnSync("sh", ["-c", "command -v script"], {
+    encoding: "utf8",
+  });
+  if (which.status !== 0) {
+    return; // skip on platforms without `script`.
+  }
+  const localWork = fs.mkdtempSync(path.join(os.tmpdir(), "harness-e2e-cwd-"));
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "harness-e2e-home-"));
+  const xdgData = path.join(homeDir, ".local", "share");
+  fs.mkdirSync(xdgData, { recursive: true });
+  const r = spawnSync(
+    "script",
+    ["-qfec", `node ${CLI} -a freehand`, "/dev/null"],
+    {
+      cwd: localWork,
+      env: {
+        ...process.env,
+        PATH: `${SHIM_DIR}:${process.env.PATH}`,
+        HARNESS_IMAGE_TAG: "test-tag",
+        HOME: homeDir,
+        XDG_DATA_HOME: xdgData,
+      },
+      encoding: "utf8",
+    },
+  );
+  assert.equal(r.status, 0, r.stderr);
+
+  // Host-side persistence dir must be created under XDG.
+  const nCwd = normalizeCwd(localWork, homeDir);
+  assert.equal(
+    fs.existsSync(path.join(xdgData, "harness", nCwd, "freehand")),
+    true,
+    `XDG_DATA_HOME/harness/${nCwd}/freehand/ should be created in interactive mode`,
+  );
+
+  // Docker -v mount must target the default freehand home.
+  const cleaned = r.stdout.replace(/\r/g, "");
+  const a = runtimeArgsAny(cleaned);
+  assert.ok(a, `expected DOCKER_INVOKED line in: ${cleaned}`);
+  assert.ok(
+    a.some((arg) => arg.endsWith(":/home/harness/.freehand")),
+    `expected -v mount ending in :/home/harness/.freehand in: ${a.join(" ")}`,
+  );
+});
+
 test("--volumes is forwarded alongside --file mode (both mounts present)", () => {
   // --file replaces the default cwd:/workspace mount with a single
   // file:/workspace/<basename> mount. Locking down here that user-supplied
@@ -909,22 +961,24 @@ test("--volumes is forwarded alongside --file mode (both mounts present)", () =>
   }
 });
 
-test("image tag mapping: pi gets bare tag, opencode/hermes get adapter-prefixed tags", () => {
+test("image tag mapping: pi gets bare tag, opencode/hermes/freehand get adapter-prefixed tags", () => {
   // getImage() at src/harness.ts has an asymmetric rule:
   //   pi       -> ghcr.io/boldblackai/harness:<TAG>
   //   opencode -> ghcr.io/boldblackai/harness:opencode-<TAG>
   //   hermes   -> ghcr.io/boldblackai/harness:hermes-<TAG>
+  //   freehand -> ghcr.io/boldblackai/harness:freehand-<TAG>
   //
   // The existing test at line 309 (`opencode: image tag is "opencode-<version>"`)
   // only covers the opencode prefix path. Lock the **full mapping** here so
-  // a future refactor can\'t accidentally:
+  // a future refactor can't accidentally:
   //   - add a "pi-" prefix to pi (which would break every existing pi user)
-  //   - drop the prefix for opencode/hermes (which would map all 3 agents
-  //     to the same image)
+  //   - drop the prefix for opencode/hermes/freehand (which would map all
+  //     4 agents to the same image)
   const cases = [
     { agent: "pi", expectedTag: "test-tag" },
     { agent: "opencode", expectedTag: "opencode-test-tag" },
     { agent: "hermes", expectedTag: "hermes-test-tag" },
+    { agent: "freehand", expectedTag: "freehand-test-tag" },
   ];
   for (const { agent, expectedTag } of cases) {
     const r = runCli(["-a", agent, "-p", "noop"], {
@@ -1020,6 +1074,27 @@ test("global ~/.agents/AGENTS.md is mounted to the hermes context path", () => {
     assert.ok(
       a.some((arg) => arg.endsWith(":/home/harness/.hermes/AGENTS.md")),
       `expected AGENTS.md mount at hermes path in: ${a.join(" ")}`,
+    );
+  } finally {
+    cleanup();
+  }
+});
+
+test("global ~/.agents/AGENTS.md is mounted to the freehand context path", () => {
+  // freehand reads the person's own instructions from
+  // ~/.freehand/AGENTS.md, so FreehandAdapter.contextDir() points there.
+  const { home, cleanup } = makeSkillsHome();
+  writeAgentsMd(home);
+  try {
+    const r = runCli(["-a", "freehand", "-p", "noop"], {
+      extraEnv: { HOME: home },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const a = runtimeArgsAny(r.stdout);
+    assert.ok(a, "expected DOCKER_INVOKED line");
+    assert.ok(
+      a.some((arg) => arg.endsWith(":/home/harness/.freehand/AGENTS.md")),
+      `expected AGENTS.md mount at freehand path in: ${a.join(" ")}`,
     );
   } finally {
     cleanup();

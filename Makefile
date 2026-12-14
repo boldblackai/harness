@@ -13,9 +13,12 @@ image-opencode:
 image-hermes:
 	docker build --build-arg BASE_IMAGE=$(REGISTRY):latest --build-arg TARGETARCH=$(ARCH) -t $(REGISTRY):hermes-latest -f Dockerfile.hermes .
 
+image-freehand:
+	docker build --build-arg BASE_IMAGE=$(REGISTRY):latest --build-arg TARGETARCH=$(ARCH) -t $(REGISTRY):freehand-latest -f Dockerfile.freehand .
+
 image-egress-proxy:
 	docker build --build-arg TARGETARCH=$(ARCH) -t $(REGISTRY):egress-proxy-latest -f Dockerfile.egress-proxy .
 
-image: image-base image-opencode image-hermes image-egress-proxy
+image: image-base image-opencode image-hermes image-freehand image-egress-proxy
 
-.PHONY: build image image-base image-opencode image-hermes image-egress-proxy
+.PHONY: build image image-base image-opencode image-hermes image-freehand image-egress-proxy

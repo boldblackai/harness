@@ -2,15 +2,15 @@
   <strong>Run agents in a sandboxed container — ready to drop into any project.</strong>
 </p>
 
-Harness conveniently wraps Docker around three open-source coding agents — [`pi`](https://pi.dev/), [`opencode`](https://opencode.ai),
-and [`hermes`](https://github.com/NousResearch/hermes-agent) — so you can point one at a directory (or file) without giving it access to your entire machine.
+Harness conveniently wraps Docker around four open-source coding agents — [`pi`](https://pi.dev/), [`opencode`](https://opencode.ai),
+[`hermes`](https://github.com/NousResearch/hermes-agent), and [`freehand`](https://github.com/microsoft/FreeHand) — so you can point one at a directory (or file) without giving it access to your entire machine.
 
 > **Documentation:** [harness.boldblack.ai/docs](https://harness.boldblack.ai/docs/)
 
 ## Features
 
 - **Sandboxed by default** — capability-dropped container with `no-new-privileges`; the agent only sees the directory (or file) you mount.
-- **Three agents, one CLI** — switch between `pi`, `opencode`, and `hermes` with `-a`. Same flags, same flow.
+- **Four agents, one CLI** — switch between `pi`, `opencode`, `hermes`, and `freehand` with `-a`. Same flags, same flow.
 - **Supply-chain hardened** — the image is signed and verified with cosign and SLSA provenance on every run; dependencies installed inside the container are always pinned and verified where possible and a 7-day "cooldown" is used to mitigate supply-chain attacks.
 - **Local-first** — defaults to LM Studio with `gemma-4-e4b`. Drop in an `--env-file` to use Anthropic, OpenRouter, OpenAI, Gemini, and others.
 - **Stateful or one-shot** — interactive runs persist agent state under `$XDG_DATA_HOME/harness/<project>/<agent>/` (defaults to `~/.local/share/harness/`); one-shot prompts (`-p` or piped stdin) stay ephemeral.
@@ -73,6 +73,7 @@ That's it. Your current directory is mounted at `/workspace` inside the containe
   - [pi (default)](#pi-default)
   - [opencode](#opencode)
   - [hermes](#hermes)
+  - [freehand](#freehand)
   - [Browser Desktop](#browser-desktop)
 - [Security model](#security-model)
   - [Sandbox](#sandbox)
@@ -176,6 +177,26 @@ npx @boldblackai/harness -a hermes -e .env -m openrouter/auto -p "add tests"
 Common keys: `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`, `GLM_API_KEY` (Z.AI), [and others](https://github.com/NousResearch/hermes-agent/blob/main/.env.example). LM Studio context length should be at least 64k tokens.
 
 **Multiple API keys in one env file.** With `--env-file`, each agent auto-detects a provider from the keys present. If the file contains keys for more than one provider (e.g. `OPENROUTER_API_KEY` and `GLM_API_KEY`), the agent may not pick the one you expect — `pi` and `opencode` follow their own detection order. For one-shot runs, use a single-provider env file, or select the agent and model explicitly (e.g. `harness -a hermes -e .env -m zai/glm-4.7 -p "..."`).
+
+### freehand
+
+[`freehand`](https://github.com/microsoft/FreeHand) is Microsoft's research harness built on one idea: give the model a shell, its own memory, and a meter, and let it decide everything else — a ~200-word descriptive prompt, a single `bash` tool, and a context the model prunes itself. It has **no sandbox of its own** (upstream's own docs say "use a container for code you do not trust"), which is exactly the boundary harness provides. Use it with a frontier model; with smaller models the preset-tool harnesses score better.
+
+```bash
+npx @boldblackai/harness -a freehand -e .env -p "add tests"
+npx @boldblackai/harness -a freehand -e .env -m claude-opus-5-5 -p "add tests"
+npx @boldblackai/harness -a freehand        # interactive TUI; sessions persist per project
+```
+
+Credentials: `OPENAI_API_KEY` (the default provider), `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `ZAI_API_KEY` (or `GLM_API_KEY`), or `GEMINI_API_KEY` (or `GOOGLE_API_KEY`). A single-provider env file gets the matching provider settings seeded automatically on first run; when an OpenAI key is present it always selects the default provider. Pin explicitly with `FREEHAND_PROVIDER` in the env file — a protocol (`openai-responses`, `openai-chat`, `anthropic`, `copilot`) or a seeded service (`openrouter`, `zai`, `gemini`). freehand also knows presets for deepseek, kimi, qwen, zhipu, minimax, xai, groq, mistral, bedrock and azure: configure those once in the persisted `~/.freehand/config.json`. ChatGPT sign-in cannot complete inside the container (its OAuth redirect is loopback-bound) — use an API key, or sign in on the host into the persistence directory and harness mounts it:
+
+```bash
+FREEHAND_HOME=~/.local/share/harness/<project>/freehand freehand login
+```
+
+Everything freehand keeps (sign-in, settings, sessions, personal skills, per-folder trust answers) persists at `$XDG_DATA_HOME/harness/<project>/freehand/`. The first interactive run in a project asks once whether you trust the folder; headless `-p` runs proceed without project `AGENTS.md` until a trusted interactive run happens. Personal skills from `~/.agents/skills` are bridged into freehand's skills directory; project skills (`.agents/skills` in the repo) are read natively.
+
+Raw `docker run` note: the provider seeding above runs in *cloud mode*, which the harness CLI enables automatically when you pass `--env-file`. If you run the image directly with `docker run -e OPENAI_API_KEY=…`, also pass `-e HARNESS_CLOUD_MODE=1` — otherwise the entrypoint seeds the local LM Studio defaults and your key is unused. (`freehand doctor` and `freehand check <service>` are useful raw-docker smoke tests; `check` makes a few small live requests.)
 
 ### Browser Desktop
 
@@ -297,7 +318,7 @@ Local-only mode pairs naturally with local mode: `harness --local --egress none`
 | `--env-file`  | `-e`  | Load environment variables into the container; may be repeated |
 | `--file`      | `-f`  | Mount a single file instead of the current directory |
 | `--model`     | `-m`  | Override the model used by the agent |
-| `--agent`     | `-a`  | Select agent: `pi`, `opencode`, `hermes` (default: `pi`) |
+| `--agent`     | `-a`  | Select agent: `pi`, `opencode`, `hermes`, `freehand` (default: `pi`) |
 | `--volumes`   | `-v`  | Additional volume mount (`host:container[:opts]`); may be repeated |
 | `--port`      |       | Publish a container port to the host (`[host-ip:]host-port:container-port[/protocol]`); may be repeated |
 | `--no-verify` |       | Skip cosign signature and provenance verification |
@@ -355,7 +376,7 @@ cpus = 8
 memory = "4g"
 ```
 
-**Container → host (`host.docker.internal`).** Docker Desktop provides `host.docker.internal` automatically; Apple's `container` CLI does not. Local-mode agents (pi, opencode, hermes without `-e`) reach LM Studio and other host services via that hostname. One-time setup on Apple Silicon (requires administrator):
+**Container → host (`host.docker.internal`).** Docker Desktop provides `host.docker.internal` automatically; Apple's `container` CLI does not. Local-mode agents (pi, opencode, hermes, freehand without `-e`) reach LM Studio and other host services via that hostname. One-time setup on Apple Silicon (requires administrator):
 
 ```bash
 sudo container system dns create host.docker.internal --localhost 203.0.113.113
@@ -368,6 +389,7 @@ Harness prints a reminder on `HARNESS_CONTAINER_RUNTIME=apple` runs if this mapp
 - **pi** — `-m` is passed straight to the binary as `--model`.
 - **opencode** — `-m` is passed via the `OPENCODE_MODEL` env var. Without `-e`, uses LM Studio locally. With `-e`, enters cloud mode and auto-detects the provider from whichever API key is in the env file. Use `--local` to force local mode even with `-e`.
 - **hermes** — `-m` is passed as `--model` in `provider/model` form. Without `-e`, uses local config. With `-e`, enters cloud mode and auto-detects from env vars. Use `--local` to force local mode even with `-e`.
+- **freehand** — `-m` is passed as `--model`. Without `-e`, uses local config (LM Studio via its OpenAI-compatible endpoint). With `-e`, uses env keys — `OPENAI_API_KEY` (default), `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `ZAI_API_KEY`/`GLM_API_KEY`, or `GEMINI_API_KEY`/`GOOGLE_API_KEY`, each auto-seeded on first run; pin with `FREEHAND_PROVIDER` (a protocol or `openrouter`/`zai`/`gemini`). Use `--local` to force local mode even with `-e`.
 
 ## Deploying hermes as a claw
 
@@ -393,7 +415,7 @@ pnpm unlink --global @boldblackai/harness
 make image
 ```
 
-Builds `ghcr.io/boldblackai/harness` with Debian stable-slim, Node.js v24, `git`, [`@earendil-works/pi-coding-agent`](https://pi.dev/), [`opencode-ai`](https://opencode.ai), [`hermes-agent`](https://github.com/NousResearch/hermes-agent), `fd`, `ripgrep`, `jq`, and `curl`. The hermes variant also includes the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) for connecting to MCP servers, [`faster-whisper`](https://github.com/SYSTRAN/faster-whisper) for local speech-to-text.
+Builds `ghcr.io/boldblackai/harness` with Debian stable-slim, Node.js v24, `git`, [`@earendil-works/pi-coding-agent`](https://pi.dev/), [`opencode-ai`](https://opencode.ai), [`hermes-agent`](https://github.com/NousResearch/hermes-agent), `fd`, `ripgrep`, `jq`, and `curl`. The hermes variant also includes the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) for connecting to MCP servers, [`faster-whisper`](https://github.com/SYSTRAN/faster-whisper) for local speech-to-text. The freehand variant adds [`freehand-ai`](https://pypi.org/project/freehand-ai/) (Microsoft's minimal one-bash-tool agent harness) on a uv-managed Python venv.
 
 The base image is pinned by manifest-list digest (the OCI image index, not a per-platform manifest) for reproducible multi-arch builds. To bump it:
 

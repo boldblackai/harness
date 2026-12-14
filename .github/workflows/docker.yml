@@ -167,6 +167,12 @@ jobs:
           - variant: hermes
             runner: ubuntu-24.04-arm
             platform: linux/arm64/v8
+          - variant: freehand
+            runner: ubuntu-latest
+            platform: linux/amd64
+          - variant: freehand
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64/v8
           - variant: egress-proxy
             runner: ubuntu-latest
             platform: linux/amd64
@@ -248,7 +254,7 @@ jobs:
     needs: build-variant
     strategy:
       matrix:
-        variant: [opencode, hermes, egress-proxy]
+        variant: [opencode, hermes, freehand, egress-proxy]
     runs-on: ubuntu-latest
     permissions:
       contents: read

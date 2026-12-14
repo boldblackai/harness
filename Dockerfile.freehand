@@ -1,0 +1,111 @@
+ARG BASE_IMAGE=ghcr.io/boldblackai/harness:latest
+ARG UV_DIGEST=sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af
+
+FROM ghcr.io/astral-sh/uv@${UV_DIGEST} AS uv-src
+
+FROM ${BASE_IMAGE}
+
+USER root
+
+ARG UV_VERSION=0.13.13
+ARG UV_DIGEST=sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af
+ARG COSIGN_VERSION=3.1.6
+ARG COSIGN_AMD64_SHA256=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+ARG COSIGN_ARM64_SHA256=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
+ARG FREEHAND_VERSION=0.1.5
+ARG TARGETARCH
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# Bounded-retry fetch wrapper for every verify-chain download below; removed
+# by the last RUN so the shipped filesystem carries no extra file.
+COPY scripts/fetch-retry.sh /tmp/fetch-retry.sh
+
+# cosign is installed purely for the build-time uv attestation verification
+# below and is removed in the final RUN (no runtime need in this variant).
+# hadolint ignore=DL3008
+RUN set -eux && \
+    ARCH="${TARGETARCH:-$(dpkg --print-architecture)}" && \
+    bash /tmp/fetch-retry.sh /usr/local/bin/cosign \
+        "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-${ARCH}" && \
+    case "${ARCH}" in \
+        amd64) EXPECTED="${COSIGN_AMD64_SHA256}" ;; \
+        arm64) EXPECTED="${COSIGN_ARM64_SHA256}" ;; \
+        *) echo "unsupported arch: ${ARCH}"; exit 1 ;; \
+    esac && \
+    echo "${EXPECTED}  /usr/local/bin/cosign" | sha256sum --check --strict && \
+    chmod +x /usr/local/bin/cosign && \
+    bash /tmp/fetch-retry.sh /tmp/cosign_checksums.txt \
+        "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign_checksums.txt" && \
+    bash /tmp/fetch-retry.sh /tmp/cosign_checksums.txt.sigstore.json \
+        "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign_checksums.txt.sigstore.json" && \
+    cosign verify-blob \
+        --new-bundle-format \
+        --bundle /tmp/cosign_checksums.txt.sigstore.json \
+        --certificate-identity "keyless@projectsigstore.iam.gserviceaccount.com" \
+        --certificate-oidc-issuer "https://accounts.google.com" \
+        /tmp/cosign_checksums.txt && \
+    rm -f /tmp/cosign_checksums.txt /tmp/cosign_checksums.txt.sigstore.json && \
+    apt-get update -qq && \
+    apt-get install -y --no-install-recommends python3 python3-snappy && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=uv-src /uv /usr/local/bin/uv
+
+# Managed CPython for the freehand venv — the same pin the hermes variant
+# uses; freehand 0.1.5 is verified against it (this container runs it).
+# Install dir must be world-readable so the venv's python symlink resolves
+# for the runtime `harness` user.
+ENV UV_PYTHON_INSTALL_DIR=/usr/local/share/uv/python
+
+RUN set -eux && \
+    bash /tmp/fetch-retry.sh /tmp/uv-attestations.json \
+        "https://api.github.com/repos/astral-sh/uv/attestations/${UV_DIGEST}" \
+        -H "Accept: application/vnd.github+json" && \
+    BUNDLE_URL=$(jq -r '.attestations[0].bundle_url // .attestations[0].bundle' /tmp/uv-attestations.json) && \
+    if echo "${BUNDLE_URL}" | grep -q '^https\?://'; then \
+        bash /tmp/fetch-retry.sh /tmp/uv-bundle.json.sn "${BUNDLE_URL}" && \
+        python3 -c "import snappy,sys; sys.stdout.buffer.write(snappy.decompress(open('/tmp/uv-bundle.json.sn','rb').read()))" > /tmp/uv-bundle.json; \
+    else \
+        jq '.attestations[0].bundle' /tmp/uv-attestations.json > /tmp/uv-bundle.json; \
+    fi && \
+    cosign verify-blob-attestation \
+        --new-bundle-format \
+        --bundle /tmp/uv-bundle.json \
+        --type slsaprovenance1 \
+        --certificate-identity-regexp "https://github.com/astral-sh/uv/.*" \
+        --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+        --check-claims=false \
+        /usr/local/bin/uv && \
+    rm -f /tmp/uv-attestations.json /tmp/uv-bundle.json /tmp/uv-bundle.json.sn
+
+# freehand-ai is pinned by exact version and installed from PyPI (the
+# wheel is pure Python, so one instruction builds both arches). The 7-day
+# cooldown applies to every transitive dependency at resolution time via
+# --exclude-newer (matching the pnpm rule the base image enforces). The
+# pin itself — 0.1.5, published 2026-12-09, 5 days old — is exempted
+# per-package by owner ruling (the hermes v1.0.1 precedent, 18abc09):
+# 0.1.5 carries security fixes (terminal control-sequence stripping #422;
+# ~/.freehand created 0700 #412) worth shipping ahead of the window.
+# Re-verified against 0.1.5 on the image's 3.14.10 stack: same CLI
+# surface, keyless exit codes, and preset values.
+RUN set -eux && \
+    uv python install --no-cache 3.14.10 \
+    && uv venv /opt/freehand --python 3.14.10 \
+    && VIRTUAL_ENV=/opt/freehand uv pip install --no-cache-dir \
+        --exclude-newer-package "freehand-ai=2999-01-01T00:00:00Z" \
+        --exclude-newer="$(date -u -d '7 days ago' '+%Y-%m-%dT%H:%M:%SZ')" \
+        "freehand-ai==${FREEHAND_VERSION}" \
+    && ln -sf /opt/freehand/bin/freehand /usr/local/bin/freehand \
+    && chown -R harness:harness /opt/freehand \
+    && rm -f /tmp/fetch-retry.sh /usr/local/bin/cosign \
+    && rm -rf /root/.cache/uv /var/lib/apt/lists/*
+
+COPY freehand/local-config.json /etc/harness/freehand-local.json
+
+COPY entrypoint-freehand.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+USER harness
+WORKDIR /app
+ENTRYPOINT ["/tini", "--", "/entrypoint.sh"]

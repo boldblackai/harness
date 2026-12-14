@@ -267,6 +267,82 @@ test("hermes: model is passed via -m <provider/model>", () => {
   ]);
 });
 
+// ---- freehand adapter ------------------------------------------------------
+
+test("freehand: prompt is forwarded as `freehand -p <prompt>`", () => {
+  // FreehandAdapter.buildCommand returns
+  //   ["freehand", "-p", prompt]   when prompt !== null
+  //   ["freehand"]                  when prompt === null
+  // Headless `-p` maps 1:1 onto harness's one-shot mode (activity on
+  // stderr, final summary on stdout), so no subcommand indirection is
+  // needed (unlike hermes' `chat -q` or opencode's `run`).
+  const r = runCli(["-a", "freehand", "-p", "summarize"]);
+  assert.equal(r.status, 0, r.stderr);
+  const a = runtimeArgsAny(r.stdout);
+  assert.ok(a, "expected DOCKER_INVOKED line");
+  const idx = a.indexOf("freehand");
+  assert.notEqual(idx, -1, `expected 'freehand' in: ${a.join(" ")}`);
+  const tail = a.slice(idx);
+  assert.deepEqual(
+    tail,
+    ["freehand", "-p", "summarize"],
+    `unexpected freehand tail: ${tail.join(" ")}`,
+  );
+});
+
+test("freehand: --model is forwarded as a native CLI flag (before -p)", () => {
+  // Like pi (and unlike opencode's OPENCODE_MODEL env indirection),
+  // freehand takes --model directly on the command line. Lock both the
+  // flag form and its position ahead of -p.
+  const r = runCli(["-a", "freehand", "-p", "noop", "-m", "claude-opus-5-5"]);
+  assert.equal(r.status, 0, r.stderr);
+  const a = runtimeArgsAny(r.stdout);
+  const idx = a.indexOf("freehand");
+  assert.notEqual(idx, -1, `expected 'freehand' in: ${a.join(" ")}`);
+  const tail = a.slice(idx);
+  assert.deepEqual(
+    tail,
+    ["freehand", "--model", "claude-opus-5-5", "-p", "noop"],
+    `unexpected freehand tail: ${tail.join(" ")}`,
+  );
+});
+
+test("freehand: interactive (no -m, no -p) emits exactly ['freehand'] (no stray flags)", () => {
+  // Covers the prompt === null + model === null branch of
+  // FreehandAdapter.buildCommand: bare `freehand` is the interactive TUI.
+  // Requires a PTY so process.stdin.isTTY === true and the prompt stays null.
+  const which = spawnSync("sh", ["-c", "command -v script"], {
+    encoding: "utf8",
+  });
+  if (which.status !== 0) {
+    // Skip on platforms without `script` (rare; ubuntu-latest has it).
+    return;
+  }
+  const r = spawnSync(
+    "script",
+    ["-qfec", `node ${CLI} -a freehand`, "/dev/null"],
+    {
+      cwd: WORK_DIR,
+      env: {
+        ...process.env,
+        PATH: `${SHIM_DIR}:${process.env.PATH}`,
+        HARNESS_IMAGE_TAG: "test-tag",
+        HOME: path.dirname(SHIM_DIR),
+        XDG_DATA_HOME: path.join(path.dirname(SHIM_DIR), ".local", "share"),
+      },
+      encoding: "utf8",
+    },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const cleaned = r.stdout.replace(/\r/g, "");
+  const a = runtimeArgsAny(cleaned);
+  assert.ok(a, `expected DOCKER_INVOKED line in: ${cleaned}`);
+  const idx = a.indexOf("freehand");
+  assert.notEqual(idx, -1);
+  // Exactly the one-token tail; no -p, no --model.
+  assert.deepEqual(a.slice(idx), ["freehand"]);
+});
+
 test("default agent (no -a/--agent) is pi and image tag has no adapter prefix", () => {
   // Locks: src/harness.ts default agent fallback (`argv.agent ?? "pi"`)
   // AND getImage() pi-bare-tag asymmetry. PR #55 covered the per-adapter
