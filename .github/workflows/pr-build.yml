@@ -13,6 +13,11 @@ jobs:
           - runner: ubuntu-24.04-arm
             platform: linux/arm64/v8
     runs-on: ${{ matrix.runner }}
+    env:
+      # Guard for the App-token mint below: the secrets context is not
+      # allowed in step `if` conditions, so a boolean is materialized here.
+      # The App key itself rides only the mint step's `with:`.
+      HAS_APP_CREDS: ${{ secrets.GH_APP_ID != '' && secrets.GH_APP_SECRET != '' }}
     services:
       registry:
         image: registry:2
@@ -46,6 +51,14 @@ jobs:
           build-args: BASE_IMAGE=localhost:5000/harness:base
           tags: localhost:5000/harness:opencode
 
+      - name: Mint read-only GitHub App token
+        id: app-token
+        if: env.HAS_APP_CREDS == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_SECRET }}
+
       - name: Build hermes variant
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7
         with:
@@ -55,10 +68,14 @@ jobs:
           push: true
           build-args: BASE_IMAGE=localhost:5000/harness:base
           tags: localhost:5000/harness:hermes
-          # Workflow token for the uv attestation lookup (#236): BuildKit
+          # Zero-permission, 1-hour, org-owned App installation token for the
+          # uv attestation lookup (#236): minted fresh per run and revoked at
+          # job end, so the job-scoped GITHUB_TOKEN never enters a RUN. Fork
+          # pull_request runs cannot see base-repo App secrets and fall back
+          # to the read-only workflow token (this PR's own CI shape). BuildKit
           # secret mount — tmpfs, never in a layer or build history.
           secrets: |
-            github_token=${{ secrets.GITHUB_TOKEN }}
+            github_token=${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: Build egress-proxy image
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7

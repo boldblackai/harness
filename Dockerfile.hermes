@@ -60,9 +60,13 @@ ENV UV_PYTHON_INSTALL_DIR=/usr/local/share/uv/python
 # and the only one exposed to GitHub's per-IP unauthenticated REST limit
 # (60 req/h — runners share Azure IPs with other tenants, so the bucket is
 # routinely pre-spent; #236: the 403 outlives the fetch-retry bound, which
-# cannot ride out an hourly window). CI mounts the workflow's ephemeral
-# GITHUB_TOKEN as a BuildKit secret and fetch-retry sends it as a Bearer
-# header on this one request (authenticated limit: 5,000 req/h per token).
+# cannot ride out an hourly window). CI mounts a short-lived GitHub App
+# installation token (zero permissions, 1-hour expiry, org-owned, minted
+# fresh per run) as a BuildKit secret — the job-scoped GITHUB_TOKEN never
+# reaches this RUN — and fetch-retry sends it as a Bearer header on this
+# one request (authenticated limit: 5,000 req/h per token). Fork
+# pull_request runs, which cannot see the App secrets, mount the
+# read-only workflow token instead.
 # Secret mounts are tmpfs — the token lands in no layer and no build
 # history — and it never crosses a set -x traced line: the helper reads the
 # secret file itself, while this traced command line carries only its path.
