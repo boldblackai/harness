@@ -70,8 +70,11 @@ if [ -n "${HARNESS_CLOUD_MODE:-}" ]; then
 			gemini) seed="$GEMINI_SEED" ;;
 			"")
 				if [ -n "${OPENAI_API_KEY:-}" ]; then
-					# Default (openai-responses) already reads OPENAI_API_KEY.
-					:
+					# The default (openai-responses) reads OPENAI_API_KEY. Seed
+					# it explicitly — not just on a fresh home — so a prior
+					# local-mode run's LM Studio seed is replaced too: the same
+					# local->cloud switch the services below get.
+					seed='{"provider": "openai-responses"}'
 				elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
 					seed='{"provider": "anthropic"}'
 				elif [ -n "${OPENROUTER_API_KEY:-}" ]; then
@@ -82,12 +85,20 @@ if [ -n "${HARNESS_CLOUD_MODE:-}" ]; then
 					seed="$GEMINI_SEED"
 				fi
 				;;
-			*)
-				# A raw protocol name (openai-responses, openai-chat,
-				# anthropic, copilot): passed straight through.
+			openai-responses|openai-chat|anthropic|copilot)
+				# A raw protocol name: passed straight through. The pattern is
+				# exhaustive on freehand's protocols so a typo or a bare service
+				# name (deepseek, openai, ... are `login` targets, not provider
+				# values) can never reach config.json: freehand hard-errors on
+				# an unknown provider at every startup, and this entrypoint
+				# never rewrites an existing config.
 				seed=$(printf '{"provider": "%s"}' "${FREEHAND_PROVIDER}")
 				;;
-		esac
+			*)
+				echo "harness: FREEHAND_PROVIDER='${FREEHAND_PROVIDER}' is neither a freehand protocol (openai-responses, openai-chat, anthropic, copilot) nor a seeded service (openrouter, zai, gemini); refusing to write it to config.json" >&2
+				exit 1
+				;;
+			esac
 		if [ -n "$seed" ]; then
 			printf '%s\n' "$seed" >"$CONFIG"
 		fi

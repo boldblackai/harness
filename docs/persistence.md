@@ -33,6 +33,7 @@ Each adapter declares its own mount points:
 - **pi** — `/home/harness/.pi/agent`
 - **opencode** — config, share, and state directories
 - **hermes** — `/home/harness/.hermes`
+- **freehand** — `/home/harness/.freehand` (single root: auth, config, sessions, personal skills, trust answers)
 
 Per-agent [mise](https://mise.jdx.dev/) tool data and trust settings are
 persisted at `<persist-root>/mise/` and `<persist-root>/mise-state/`
