@@ -86,6 +86,13 @@ jobs:
           push: true
           build-args: BASE_IMAGE=localhost:5000/harness:base
           tags: localhost:5000/harness:freehand
+          # Same read-only App token as the hermes step above (#237):
+          # authenticates the uv attestation lookup in Dockerfile.freehand.
+          # Fork pull_request runs fall back to the read-only workflow
+          # token. BuildKit secret mount — tmpfs, never in a layer or build
+          # history.
+          secrets: |
+            github_token=${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: Build egress-proxy image
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7
