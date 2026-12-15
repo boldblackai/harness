@@ -6,7 +6,7 @@ description: >
   packages are outdated, check for updates, review pinned versions, or any
   variation of "are deps up to date". Triggers on: "check deps", "check for
   updates", "are dependencies up to date", "update deps check", "any new
-  versions", "deps outdated", "bump dependencies".
+  versions", "deps outdated".
 ---
 
 # Dependency Version Check
@@ -22,12 +22,12 @@ This project pins ten external dependencies across its Dockerfiles. Check each o
 | `hermes-agent` | `Dockerfile.hermes` ~L91 | git tag in `--branch <TAG>` | `gh release list --repo NousResearch/hermes-agent --limit 5` |
 | `freehand-ai` | `Dockerfile.freehand` ~L96 | PyPI version in `uv pip install "freehand-ai==<VER>"` | `curl -s https://pypi.org/pypi/freehand-ai/json \| python3 -c "import sys,json; print(json.load(sys.stdin)['info']['version'])"` — publish dates from the release history at <https://pypi.org/project/freehand-ai/#release-history>. GitHub tags are `v`-prefixed and can run AHEAD of PyPI (e.g. v0.1.5 shipped on GitHub before PyPI); the Dockerfile installs from PyPI, so PyPI is the source of truth for both version and date. |
 | `gh` (GitHub CLI) | `Dockerfile` ~L5 | `ARG GH_VERSION=<VER>` | `gh release list --repo cli/cli --limit 5` |
-| `cosign` | `Dockerfile.hermes` ~L12 | `ARG COSIGN_VERSION=<VER>` | `gh release list --repo sigstore/cosign --limit 5` |
-| `uv` | `Dockerfile.hermes` ~L10–11 | `ARG UV_VERSION=<VER>` + `ARG UV_DIGEST=sha256:...` | `gh release list --repo astral-sh/uv --limit 5` |
+| `cosign` | `Dockerfile.hermes` ~L12, `Dockerfile.freehand` ~L12 | `ARG COSIGN_VERSION=<VER>` + per-arch sha256 checksums | `gh release list --repo sigstore/cosign --limit 5` |
+| `uv` | `Dockerfile.hermes` ~L10–11, `Dockerfile.freehand` ~L10–11 | `ARG UV_VERSION=<VER>` + `ARG UV_DIGEST=sha256:...` | `gh release list --repo astral-sh/uv --limit 5` |
 | `pnpm` | `Dockerfile` ~L51 | version in `corepack prepare pnpm@<VER>` | `npm show pnpm version` |
 | `mise` | `Dockerfile` ~L61–65 | `ENV MISE_VERSION=<VER>` + `MISE_AMD64_SHA256` / `MISE_ARM64_SHA256` checksums | `gh release list --repo jdx/mise --limit 5` |
 | `debian:stable-slim` | `Dockerfile` L1 | digest in `FROM debian:stable-slim@sha256:...` | `docker manifest inspect debian:stable-slim` — see note below |
-| uv-managed CPython | `Dockerfile.hermes` ~L106 | version in `uv python install --no-cache <VER>` (also passed to `uv venv --python <VER>`) | `uv python list --all-versions 3.14` — take newest 3.14.x. hermes-agent ≥ v0.21.6 gates its core deps on `python_version >= '3.14'` (3.11/3.13 are install bridges only, per upstream's lock comment) — the hermes image MUST track the 3.14 line. |
+| uv-managed CPython | `Dockerfile.hermes` ~L106, `Dockerfile.freehand` ~L106 | version in `uv python install --no-cache <VER>` (also passed to `uv venv --python <VER>`) | `uv python list --all-versions 3.14` — take newest 3.14.x. hermes-agent ≥ v0.21.6 gates its core deps on `python_version >= '3.14'` (3.11/3.13 are install bridges only, per upstream's lock comment) — the hermes image MUST track the 3.14 line. |
 
 The uv-managed CPython pin matters beyond the interpreter: python-build-standalone bundles its own SQLite, which is what `hermes`' `_sqlite3` links at runtime. Any bump must keep the bundled SQLite at or above the minimum recorded in the `Dockerfile.hermes` comment near the pin (WAL-reset corruption fix line). Verify after bumping with the built image: `/opt/hermes-agent/venv/bin/python3 -c "import sqlite3; print(sqlite3.sqlite_version)"`.
 
@@ -89,11 +89,13 @@ The uv-managed CPython pin matters beyond the interpreter: python-build-standalo
 | debian:stable-slim            | sha256:e51b… | sha256:e51b… | up to date      |
 ```
 
-1. **For each outdated dep, show the exact edit needed** — file path, the current line, and what it should change to. Be specific so the user can apply the update immediately or ask you to do it.
+1. **For each outdated dep, show the exact edit needed** — file path, the current line, and what it should change to. Be specific so the user can apply the update immediately or ask you to do so.
 
 ## Notes on specific deps
 
 **uv**: Two things need updating together — `UV_VERSION` and `UV_DIGEST`. The `UV_DIGEST` must be the **multi-arch index digest** (not a per-platform manifest digest). The attestation verification step queries `https://api.github.com/repos/astral-sh/uv/attestations/${UV_DIGEST}`, and attestations are only published at the index level — a per-arch digest will return 404 and break the build. Look up the index digest with `docker buildx imagetools inspect ghcr.io/astral-sh/uv:<NEW_VERSION> 2>&1 | head -4` and take the `Digest:` value from the top-level output (the line after `Name:`). Report both `UV_VERSION` and `UV_DIGEST` values.
+
+**cosign / uv / uv-managed CPython**: pinned in BOTH `Dockerfile.hermes` and `Dockerfile.freehand` — the freehand variant carries copies of the hermes pins (including the cosign arch checksums). Bump BOTH files together, or the two variants drift apart.
 
 **freehand-ai**: Pinned in `Dockerfile.freehand` with a per-package cooldown exemption — `--exclude-newer-package 'freehand-ai=2999-01-01T00:00:00Z'` lets the exact pin resolve even when it is younger than 7 days (owner ruling, same precedent as the hermes v1.0.1 bump), while every transitive dependency keeps the `--exclude-newer` window. When checking, still report the pin's age and the exemption status; once the pin is ≥7 days old, the exemption flag can be dropped.
 

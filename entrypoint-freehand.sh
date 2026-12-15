@@ -9,7 +9,12 @@ FREEHAND_HOME="/home/harness/.freehand"
 CONFIG="$FREEHAND_HOME/config.json"
 LOCAL_SEED="/etc/harness/freehand-local.json"
 
-mkdir -p "$FREEHAND_HOME"
+# 0700 — freehand's own posture for its credentials home (#412): a fresh or
+# ephemeral home must not be world-readable just because the entrypoint
+# created it first. -m applies only to dirs created here; a mounted
+# persistence root keeps whatever mode the host gave it.
+# shellcheck disable=SC2174  # parent dirs always pre-exist in the image; -p is only for idempotency
+mkdir -p -m 0700 "$FREEHAND_HOME"
 
 # Personal-skills bridge: harness mounts the host user's skills at
 # ~/.agents/skills, but freehand looks for personal skills at
