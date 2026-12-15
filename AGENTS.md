@@ -44,7 +44,7 @@ The project uses a **multi-image architecture** with a shared base and agent-spe
 | Base (pi) | `Dockerfile` | `<version>` | Debian stable-slim, Node.js v24, pnpm, `git`, `pi-coding-agent`, `gh`, `mise`, `tini`, `fd`, `ripgrep`, `jq` |
 | OpenCode | `Dockerfile.opencode` | `opencode-<version>` | Base + `opencode-ai` |
 | Hermes | `Dockerfile.hermes` | `hermes-<version>` | Base + `uv`, `cosign`, `tirith`, Python venv with `hermes-agent` (incl. MCP SDK), `python-telegram-bot`, `croniter`, `faster-whisper` (STT), `kokoro-onnx` (TTS) |
-| Freehand | `Dockerfile.freehand` | `freehand-<version>` | Base + `uv` (+ `cosign` for the build-time uv attestation check only, removed afterwards), Python 3.14 venv with `freehand-ai` pinned from PyPI — Microsoft's minimal one-bash-tool agent harness |
+| Freehand | `Dockerfile.freehand` | `freehand-<version>` | Base + `uv` (+ `cosign` for the build-time uv attestation check only, removed afterwards; system `python3`/`python3-snappy` exist only for the build-time snappy decompression and are purged `--auto-remove` in the same layer, so they never ship — the runtime is entirely the uv-managed CPython venv, unlike hermes which keeps system python3/sqlite3), Python 3.14 venv with `freehand-ai` pinned from PyPI — Microsoft's minimal one-bash-tool agent harness |
 | Egress proxy | `Dockerfile.egress-proxy` | `egress-proxy-<version>` | Debian stable-slim + `squid` (no base image); gateway for `--egress` — squid.conf is generated per run by the CLI and mounted in, nothing baked in |
 
 The image tag is selected at runtime based on `--agent`: pi uses `<version>`, others use `<agent>-<version>`.

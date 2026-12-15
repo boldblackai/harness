@@ -45,10 +45,7 @@ RUN set -eux && \
         --certificate-identity "keyless@projectsigstore.iam.gserviceaccount.com" \
         --certificate-oidc-issuer "https://accounts.google.com" \
         /tmp/cosign_checksums.txt && \
-    rm -f /tmp/cosign_checksums.txt /tmp/cosign_checksums.txt.sigstore.json && \
-    apt-get update -qq && \
-    apt-get install -y --no-install-recommends python3 python3-snappy && \
-    rm -rf /var/lib/apt/lists/*
+    rm -f /tmp/cosign_checksums.txt /tmp/cosign_checksums.txt.sigstore.json
 
 COPY --from=uv-src /uv /usr/local/bin/uv
 
@@ -69,8 +66,17 @@ ENV UV_PYTHON_INSTALL_DIR=/usr/local/share/uv/python
 # as a non-transient 401 — fail-closed either way. The bundle URL (an
 # Azure blob) is fetched without the token: a GitHub credential never
 # rides a third-party host.
+#
+# system python3 + python3-snappy exist ONLY for this RUN's snappy
+# decompression and are purged --auto-remove in the same layer (the base
+# image's gnupg pattern), so the bytes never ship: this variant's runtime
+# is entirely the uv-managed CPython venv, unlike hermes which keeps
+# system python3/sqlite3 for tirith and its pm tooling.
+# hadolint ignore=DL3008
 RUN --mount=type=secret,id=github_token \
     set -eux && \
+    apt-get update -qq && \
+    apt-get install -y --no-install-recommends python3 python3-snappy && \
     bash /tmp/fetch-retry.sh /tmp/uv-attestations.json \
         "https://api.github.com/repos/astral-sh/uv/attestations/${UV_DIGEST}" \
         -H "Accept: application/vnd.github+json" \
@@ -90,7 +96,9 @@ RUN --mount=type=secret,id=github_token \
         --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
         --check-claims=false \
         /usr/local/bin/uv && \
-    rm -f /tmp/uv-attestations.json /tmp/uv-bundle.json /tmp/uv-bundle.json.sn
+    rm -f /tmp/uv-attestations.json /tmp/uv-bundle.json /tmp/uv-bundle.json.sn && \
+    apt-get purge -y --auto-remove python3 python3-snappy && \
+    rm -rf /var/lib/apt/lists/*
 
 # freehand-ai is pinned by exact version and installed from PyPI (the
 # wheel is pure Python, so one instruction builds both arches). The 7-day
