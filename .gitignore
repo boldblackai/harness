@@ -6,3 +6,4 @@ tmp/
 integration-output/
 .pi-lens/
 site/
+.pnpm-store/

@@ -8,7 +8,9 @@
       ".harness/",
       "opencode/",
       "pi/",
-      ".pi-lens/"
+      ".pi-lens/",
+      "site/",
+      ".cache/"
     ]
   },
   "linter": {
