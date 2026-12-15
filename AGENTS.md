@@ -110,6 +110,7 @@ E2E tests in `tests/e2e/*.test.mjs` (with shared helpers in `helpers.mjs`) use a
 - Cloud/local mode (`HARNESS_CLOUD_MODE`, `--local` flag)
 - User skills mounting (`~/.agents/skills`, `~/.claude/skills`, `--no-skills` flag)
 - Egress control (`tests/e2e/egress.test.mjs`, recording docker shim): `--egress` lifecycle (network create/rm, gateway run, bridge attach), proxy env ordering vs `--env-file`, entry-grammar validation errors, `--egress`+`--network` mutual exclusion, apple-runtime fail-closed, local-only mode (`none` and host-local-only lists), mixed exact+suffix allowlists, `HARNESS_EGRESS_SUBNET` handling, unchanged-default-argv regression
+- Entrypoint seeding behavior (`tests/e2e/freehand-entrypoint.test.mjs`, fetch-retry pattern — executes the real `entrypoint-freehand.sh` via `bash` against a scratch tree): local seed copy, 0700 fresh-home mode, no-clobber of user configs, local→cloud seed replacement, the full cloud provider-key sniff matrix + GLM/GOOGLE alias exports, `FREEHAND_PROVIDER` precedence/protocol passthrough/unknown-provider hard-error, and the personal-skills bridge (symlink created, real dir preserved, dangling link replaced). The scratch tree is wired through the entrypoint's `HARNESS_SETUP_ENV` / `HARNESS_FREEHAND_HOME` / `HARNESS_FREEHAND_LOCAL_SEED` / `HARNESS_AGENTS_SKILLS_SRC` overrides, which default to the production paths and are never set in production
 
 Run with: `pnpm test:e2e` (requires `pnpm build` first).
 

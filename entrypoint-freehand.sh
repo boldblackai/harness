@@ -2,12 +2,16 @@
 set -e
 
 # Shared env setup (routes git's global config into persisted ~/.config).
-# shellcheck disable=SC1091
-. /etc/harness/setup-env.sh
+# Every path below defaults to its production location; the HARNESS_*
+# overrides exist only so tests/e2e/freehand-entrypoint.test.mjs can run
+# this script against a scratch tree — production never sets them.
+# shellcheck disable=SC1090,SC1091
+. "${HARNESS_SETUP_ENV:-/etc/harness/setup-env.sh}"
 
-FREEHAND_HOME="/home/harness/.freehand"
+FREEHAND_HOME="${HARNESS_FREEHAND_HOME:-/home/harness/.freehand}"
 CONFIG="$FREEHAND_HOME/config.json"
-LOCAL_SEED="/etc/harness/freehand-local.json"
+LOCAL_SEED="${HARNESS_FREEHAND_LOCAL_SEED:-/etc/harness/freehand-local.json}"
+SKILLS_SRC="${HARNESS_AGENTS_SKILLS_SRC:-/home/harness/.agents/skills}"
 
 # 0700 — freehand's own posture for its credentials home (#412): a fresh or
 # ephemeral home must not be world-readable just because the entrypoint
@@ -25,8 +29,8 @@ mkdir -p -m 0700 "$FREEHAND_HOME"
 # replaces a dangling symlink left behind by a --no-skills run.
 # Project skills (.agents/skills in the mounted workspace) are read
 # natively once the folder is trusted.
-if [ -d /home/harness/.agents/skills ] && [ ! -d "$FREEHAND_HOME/skills" ]; then
-	ln -sfn /home/harness/.agents/skills "$FREEHAND_HOME/skills"
+if [ -d "$SKILLS_SRC" ] && [ ! -d "$FREEHAND_HOME/skills" ]; then
+	ln -sfn "$SKILLS_SRC" "$FREEHAND_HOME/skills"
 fi
 
 # First-run config seeding only. freehand never overwrites its own
