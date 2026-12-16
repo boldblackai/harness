@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.16.0] - 2026-12-15
+
+### Summary
+
+New fourth agent: `harness -a freehand` runs [Microsoft FreeHand](https://github.com/microsoft/FreeHand) — Microsoft's minimal "leave the decisions to the model" harness (one `bash` tool, a ~200-word prompt, model-managed context) — alongside pi, opencode, and hermes. FreeHand has no sandbox of its own, so harness supplies the container boundary: workspace-scoped mounts, per-project persistence for sign-in, settings, sessions and trust answers, egress control, and a new `freehand-<version>` image carrying the same digest-pinned, signature-verified toolchain as the other variants (`freehand-ai` 0.1.5). ChatGPT sign-in cannot complete inside the container (its OAuth redirect is loopback-bound) — pass an API key with `--env-file`, or sign in on the host into the persistence directory.
+
+```bash
+harness -a freehand -e .env -p "add tests"                 # one-shot
+harness -a freehand -e .env -m claude-opus-5-5 -p "add tests"
+harness -a freehand                                         # interactive TUI; sessions persist per project
+```
+
+### Changes
+
+- 1f3e1c3 feat: add freehand adapter (-a freehand) with freehand-<version> image variant (#238)
+- 4ed884f fix(build): authenticate the uv attestation lookup to clear runner-IP rate limiting (#237)
+
 ## [1.15.0] - 2026-12-12
 
 ### Summary
