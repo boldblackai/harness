@@ -11,6 +11,7 @@ set -e
 FREEHAND_HOME="${HARNESS_FREEHAND_HOME:-/home/harness/.freehand}"
 CONFIG="$FREEHAND_HOME/config.json"
 LOCAL_SEED="${HARNESS_FREEHAND_LOCAL_SEED:-/etc/harness/freehand-local.json}"
+SERVICES_FILE="${HARNESS_FREEHAND_SERVICES:-/etc/harness/freehand-services.json}"
 SKILLS_SRC="${HARNESS_AGENTS_SKILLS_SRC:-/home/harness/.agents/skills}"
 
 # 0700 — freehand's own posture for its credentials home (#412): a fresh or
@@ -64,9 +65,29 @@ if [ -n "${HARNESS_CLOUD_MODE:-}" ]; then
 		# freehand's own preset values, flattened to the session-default
 		# keys config.json documents. A preset model is included so a
 		# zero-config run has a valid default; -m still overrides it.
-		OPENROUTER_SEED='{"provider": "openai-chat", "api_base": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY", "model": "anthropic/claude-opus-5.5"}'
-		ZAI_SEED='{"provider": "openai-chat", "api_base": "https://api.z.ai/api/paas/v4", "api_key_env": "ZAI_API_KEY", "model": "glm-5.3"}'
-		GEMINI_SEED='{"provider": "openai-chat", "api_base": "https://generativelanguage.googleapis.com/v1beta/openai", "api_key_env": "GEMINI_API_KEY", "model": "gemini-4-neon"}'
+		# The values are not hardcoded here: the image build generates
+		# $SERVICES_FILE from the installed package's SERVICES table, so
+		# they exist in exactly one place and a freehand-ai bump that
+		# changes a preset regenerates the file instead of drifting from
+		# a frozen copy. A missing file or entry hard-errors: seeding
+		# happens only right before a config this entrypoint never
+		# rewrites is created, and a wrong-or-empty seed would brick it.
+		# `freehand login <service>` applies them interactively, but the
+		# env-file flow has no login, so the entrypoint seeds the flat
+		# session-default keys itself for the services harness documents
+		# across its agents. Seed only while no config exists — or while
+		# the only config is our own untouched local seed
+		# (byte-identical: a local-mode run wrote it, the user never
+		# edited it), so a local->cloud switch works without clobbering
+		# genuine edits.
+		service_seed() {
+			local seed
+			seed=$(jq -ec --arg name "$1" '.[$name]' "$SERVICES_FILE" 2>/dev/null) || {
+				echo "harness: no '$1' preset in $SERVICES_FILE (generated at image build from freehand's SERVICES table)" >&2
+				return 1
+			}
+			printf '%s' "$seed"
+		}
 		# FREEHAND_PROVIDER (a protocol or one of the seeded services) wins;
 		# otherwise the first service key present in the env file, in a
 		# fixed order — an OPENAI key selects the default provider, and a
@@ -74,24 +95,25 @@ if [ -n "${HARNESS_CLOUD_MODE:-}" ]; then
 		# unambiguous.
 		seed=""
 		case "${FREEHAND_PROVIDER:-}" in
-			openrouter) seed="$OPENROUTER_SEED" ;;
-			zai) seed="$ZAI_SEED" ;;
-			gemini) seed="$GEMINI_SEED" ;;
+			openrouter|zai|gemini)
+				seed=$(service_seed "${FREEHAND_PROVIDER}")
+				;;
 			"")
 				if [ -n "${OPENAI_API_KEY:-}" ]; then
-					# The default (openai-responses) reads OPENAI_API_KEY. Seed
-					# it explicitly — not just on a fresh home — so a prior
-					# local-mode run's LM Studio seed is replaced too: the same
-					# local->cloud switch the services below get.
-					seed='{"provider": "openai-responses"}'
+					# The default (openai-responses) reads OPENAI_API_KEY.
+					# Seeded explicitly — not just on a fresh home — so a
+					# prior local-mode run's LM Studio seed is replaced
+					# too: the same local->cloud switch the services
+					# below get.
+					seed=$(service_seed openai)
 				elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-					seed='{"provider": "anthropic"}'
+					seed=$(service_seed anthropic)
 				elif [ -n "${OPENROUTER_API_KEY:-}" ]; then
-					seed="$OPENROUTER_SEED"
+					seed=$(service_seed openrouter)
 				elif [ -n "${ZAI_API_KEY:-}" ]; then
-					seed="$ZAI_SEED"
+					seed=$(service_seed zai)
 				elif [ -n "${GEMINI_API_KEY:-}" ]; then
-					seed="$GEMINI_SEED"
+					seed=$(service_seed gemini)
 				fi
 				;;
 			openai-responses|openai-chat|anthropic|copilot)
@@ -107,7 +129,7 @@ if [ -n "${HARNESS_CLOUD_MODE:-}" ]; then
 				echo "harness: FREEHAND_PROVIDER='${FREEHAND_PROVIDER}' is neither a freehand protocol (openai-responses, openai-chat, anthropic, copilot) nor a seeded service (openrouter, zai, gemini); refusing to write it to config.json" >&2
 				exit 1
 				;;
-			esac
+		esac
 		if [ -n "$seed" ]; then
 			printf '%s\n' "$seed" >"$CONFIG"
 		fi

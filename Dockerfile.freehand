@@ -124,6 +124,16 @@ RUN set -eux && \
 
 COPY freehand/local-config.json /etc/harness/freehand-local.json
 
+# The seeded services' provider settings (provider/api_base/api_key_env/
+# model per service), generated FROM the installed freehand package's own
+# SERVICES table (freehand/session.py) — the values live in exactly one
+# place: a freehand-ai bump that changes a preset regenerates this file at
+# build time, and an upstream refactor that moves SERVICES fails this RUN
+# loudly (fail-closed), so the entrypoint's seeds can never drift from a
+# frozen copy. entrypoint-freehand.sh reads it via
+# $HARNESS_FREEHAND_SERVICES (the e2e suite overrides that with a fixture).
+RUN /opt/freehand/bin/python -c 'import json; from freehand.session import SERVICES; print(json.dumps({n: {"provider": SERVICES[n]["provider"], **{k: SERVICES[n][k] for k in ("api_base", "api_key_env", "model") if k in SERVICES[n]}} for n in ("openai", "anthropic", "openrouter", "zai", "gemini")}, indent=2, sort_keys=True))' > /etc/harness/freehand-services.json
+
 COPY entrypoint-freehand.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

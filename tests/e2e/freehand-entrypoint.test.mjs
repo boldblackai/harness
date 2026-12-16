@@ -50,30 +50,39 @@ const REPO_LOCAL_SEED = path.join(
 // deterministic on any host. The child inherits this process's umask.
 process.umask(0o022);
 
-// Seed values the entrypoint writes — the flattened session-default keys
-// freehand documents, one per service harness seeds. These are the
-// contract (hardcoded copies of freehand's SERVICES presets); upstream
-// drift is caught at the freehand-ai pin bump, not here.
-const OPENAI_SEED = { provider: "openai-responses" };
-const ANTHROPIC_SEED = { provider: "anthropic" };
-const OPENROUTER_SEED = {
-  provider: "openai-chat",
-  api_base: "https://openrouter.ai/api/v1",
-  api_key_env: "OPENROUTER_API_KEY",
-  model: "anthropic/claude-opus-5.5",
+// Seed values the entrypoint writes — a fixture mirroring
+// /etc/harness/freehand-services.json, which the image build generates
+// from the installed freehand package's own SERVICES table (the values'
+// only home). The fixture is test data for the entrypoint's reading and
+// flattening logic; upstream drift is caught where it belongs, at image
+// build (the generation RUN fails loudly), not here.
+const SERVICES_FIXTURE = {
+  openai: { provider: "openai-responses", api_key_env: "OPENAI_API_KEY" },
+  anthropic: { provider: "anthropic", api_key_env: "ANTHROPIC_API_KEY" },
+  openrouter: {
+    provider: "openai-chat",
+    api_base: "https://openrouter.ai/api/v1",
+    api_key_env: "OPENROUTER_API_KEY",
+    model: "anthropic/claude-opus-5.5",
+  },
+  zai: {
+    provider: "openai-chat",
+    api_base: "https://api.z.ai/api/paas/v4",
+    api_key_env: "ZAI_API_KEY",
+    model: "glm-5.3",
+  },
+  gemini: {
+    provider: "openai-chat",
+    api_base: "https://generativelanguage.googleapis.com/v1beta/openai",
+    api_key_env: "GEMINI_API_KEY",
+    model: "gemini-4-neon",
+  },
 };
-const ZAI_SEED = {
-  provider: "openai-chat",
-  api_base: "https://api.z.ai/api/paas/v4",
-  api_key_env: "ZAI_API_KEY",
-  model: "glm-5.3",
-};
-const GEMINI_SEED = {
-  provider: "openai-chat",
-  api_base: "https://generativelanguage.googleapis.com/v1beta/openai",
-  api_key_env: "GEMINI_API_KEY",
-  model: "gemini-4-neon",
-};
+const OPENAI_SEED = SERVICES_FIXTURE.openai;
+const ANTHROPIC_SEED = SERVICES_FIXTURE.anthropic;
+const OPENROUTER_SEED = SERVICES_FIXTURE.openrouter;
+const ZAI_SEED = SERVICES_FIXTURE.zai;
+const GEMINI_SEED = SERVICES_FIXTURE.gemini;
 
 // A fresh scratch tree per case: stub setup-env (the real one only routes
 // git config), a copy of the repo's local seed, an empty home, and a
@@ -93,6 +102,10 @@ function freshRoot() {
     path.join(etc, "freehand-local.json"),
     readFileSync(REPO_LOCAL_SEED, "utf8"),
   );
+  writeFileSync(
+    path.join(etc, "freehand-services.json"),
+    JSON.stringify(SERVICES_FIXTURE, null, 2),
+  );
   writeFileSync(path.join(skills, "demo-skill", "SKILL.md"), "# demo\n");
   return {
     root,
@@ -100,10 +113,12 @@ function freshRoot() {
     home,
     skills,
     config: path.join(home, "config.json"),
+    services: path.join(etc, "freehand-services.json"),
     overrides: {
       HARNESS_SETUP_ENV: path.join(etc, "setup-env.sh"),
       HARNESS_FREEHAND_HOME: home,
       HARNESS_FREEHAND_LOCAL_SEED: path.join(etc, "freehand-local.json"),
+      HARNESS_FREEHAND_SERVICES: path.join(etc, "freehand-services.json"),
       HARNESS_AGENTS_SKILLS_SRC: skills,
     },
   };
@@ -409,6 +424,53 @@ test("skills bridge: no skills source means no bridge", async () => {
     rmSync(t.skills, { recursive: true });
     await run(t);
     assert.equal(existsSync(path.join(t.home, "skills")), false);
+  } finally {
+    cleanup(t);
+  }
+});
+
+test("services file: a missing file hard-errors when a seed would be written, and writes nothing", async () => {
+  const t = freshRoot();
+  try {
+    rmSync(t.services);
+    await assert.rejects(
+      run(t, { HARNESS_CLOUD_MODE: "1", OPENAI_API_KEY: "k" }),
+      (err) =>
+        err.code === 1 &&
+        /no 'openai' preset/.test(err.stderr) &&
+        !existsSync(t.config),
+    );
+  } finally {
+    cleanup(t);
+  }
+});
+
+test("services file: a missing preset for a requested service hard-errors", async () => {
+  const t = freshRoot();
+  try {
+    const { openai, anthropic, openrouter, gemini } = SERVICES_FIXTURE;
+    writeFileSync(
+      t.services,
+      JSON.stringify({ openai, anthropic, openrouter, gemini }),
+    );
+    await assert.rejects(
+      run(t, { HARNESS_CLOUD_MODE: "1", FREEHAND_PROVIDER: "zai" }),
+      (err) =>
+        err.code === 1 &&
+        /no 'zai' preset/.test(err.stderr) &&
+        !existsSync(t.config),
+    );
+  } finally {
+    cleanup(t);
+  }
+});
+
+test("services file: absent is fine when no seed would be written", async () => {
+  const t = freshRoot();
+  try {
+    rmSync(t.services);
+    await run(t, { HARNESS_CLOUD_MODE: "1" });
+    assert.equal(existsSync(t.config), false);
   } finally {
     cleanup(t);
   }
