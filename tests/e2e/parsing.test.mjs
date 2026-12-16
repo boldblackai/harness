@@ -35,7 +35,7 @@ test("--help exits 0 and prints USAGE", () => {
   assert.match(r.stdout, /--prompt/);
   assert.match(r.stdout, /--no-verify/);
   assert.match(r.stdout, /--ephemeral/);
-  assert.match(r.stdout, /pi, opencode, hermes/);
+  assert.match(r.stdout, /pi, opencode, hermes, freehand/);
 });
 
 test("-h exits 0 and prints USAGE", () => {
@@ -203,8 +203,8 @@ test("-e with --local does NOT set HARNESS_CLOUD_MODE (forced local)", () => {
   );
 });
 
-test("cloud mode works for all agents (pi, opencode, hermes)", () => {
-  for (const agent of ["pi", "opencode", "hermes"]) {
+test("cloud mode works for all agents (pi, opencode, hermes, freehand)", () => {
+  for (const agent of ["pi", "opencode", "hermes", "freehand"]) {
     const r = runCli(["-a", agent, "-e", ENV_FILE, "-p", "noop"]);
     assert.equal(r.status, 0, r.stderr);
     const a = runtimeArgsAny(r.stdout);

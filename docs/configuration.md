@@ -12,7 +12,7 @@ icon: lucide/settings
 | `--env-file`  | `-e`  | Load environment variables into the container |
 | `--file`      | `-f`  | Mount a single file instead of the current directory |
 | `--model`     | `-m`  | Override the model used by the agent |
-| `--agent`     | `-a`  | Select agent: `pi`, `opencode`, `hermes` (default: `pi`) |
+| `--agent`     | `-a`  | Select agent: `pi`, `opencode`, `hermes`, `freehand` (default: `pi`) |
 | `--volumes`   | `-v`  | Additional volume mount (`host:container[:opts]`); may be repeated |
 | `--port`      |       | Publish a container port to the host (`[host-ip:]host-port:container-port[/protocol]`); may be repeated |
 | `--no-verify` |       | Skip cosign signature and provenance verification |
@@ -51,4 +51,11 @@ icon: lucide/settings
 - `-m` is passed as `--model` in `provider/model` form
 - Without `-e`, uses local config
 - With `-e`, enters cloud mode and auto-detects from env vars
+- Use `--local` to force local mode even with `-e`
+
+### freehand
+
+- `-m` is passed as `--model`
+- Without `-e`, uses local config (LM Studio via its OpenAI-compatible endpoint)
+- With `-e`, uses env keys — `OPENAI_API_KEY` (default), `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `ZAI_API_KEY`/`GLM_API_KEY`, or `GEMINI_API_KEY`/`GOOGLE_API_KEY`, each auto-seeded on first run; pin with `FREEHAND_PROVIDER` (a protocol or `openrouter`/`zai`/`gemini`)
 - Use `--local` to force local mode even with `-e`

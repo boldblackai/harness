@@ -419,6 +419,30 @@ class HermesAdapter implements AgentAdapter {
   }
 }
 
+class FreehandAdapter implements AgentAdapter {
+  buildCommand({ prompt, model }: AgentOptions): string[] {
+    // freehand -p runs headless (activity on stderr, final summary on
+    // stdout) and bare `freehand` is the interactive TUI — a 1:1 mapping
+    // onto harness's one-shot vs interactive modes, no subcommand
+    // indirection (unlike hermes' `chat -q` or opencode's `run`).
+    const args: string[] = [];
+    if (model) args.push("--model", model);
+    if (prompt !== null) args.push("-p", prompt);
+    return ["freehand", ...args];
+  }
+
+  persistMounts(): PersistMount[] {
+    // freehand keeps everything under one root: auth.json, config.json,
+    // sessions/, personal skills, and the per-folder trust answers.
+    return [{ hostSubpath: "", containerPath: "/home/harness/.freehand" }];
+  }
+
+  contextDir(): string {
+    // The person's own instructions are read from ~/.freehand/AGENTS.md.
+    return "/home/harness/.freehand";
+  }
+}
+
 const IDENTITY_REGEXP =
   "https://github.com/boldblackai/harness/.github/workflows/docker.yml@refs/heads/main";
 const OIDC_ISSUER = "https://token.actions.githubusercontent.com";
@@ -580,13 +604,14 @@ async function verifyImage(
   writeCacheAtomic(cache);
 }
 
-const AGENT_NAMES = ["pi", "opencode", "hermes"] as const;
+const AGENT_NAMES = ["pi", "opencode", "hermes", "freehand"] as const;
 type AgentName = (typeof AGENT_NAMES)[number];
 
 const ADAPTERS: Record<AgentName, AgentAdapter> = {
   pi: new PiAdapter(),
   opencode: new OpenCodeAdapter(),
   hermes: new HermesAdapter(),
+  freehand: new FreehandAdapter(),
 };
 
 function isAgentName(name: string): name is AgentName {
@@ -608,7 +633,7 @@ Options:
   -e, --env-file <file>  Load environment variables from a file into the container; may be repeated
   -f, --file <file>      Mount a single file into the container instead of the current directory
   -m, --model <model>    Override the model used by the agent
-  -a, --agent <name>     Select the coding agent adapter: pi, opencode, hermes (default: pi)
+  -a, --agent <name>     Select the coding agent adapter: pi, opencode, hermes, freehand (default: pi)
   -v, --volumes <spec>   Additional volume mount (host:container[:opts]); may be repeated
   --port <spec>          Publish a container port to the host ([host-ip:]host-port:container-port[/protocol]); may be repeated
   --no-verify            Skip cosign image signature and provenance verification

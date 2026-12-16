@@ -17,7 +17,7 @@ setupIfNecessary();
 // ---- `harness desktop`: command contract ------------------------------------
 
 test("desktop with an explicit non-hermes agent errors out", () => {
-  for (const agent of ["pi", "opencode"]) {
+  for (const agent of ["pi", "opencode", "freehand"]) {
     const r = runCli(["desktop", "-a", agent]);
     assert.equal(r.status, 1, `expected exit 1 for -a ${agent}: ${r.stderr}`);
     assert.match(r.stderr, /desktop works only with -a hermes/);

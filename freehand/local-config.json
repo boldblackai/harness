@@ -1,0 +1,6 @@
+{
+  "provider": "openai-chat",
+  "api_base": "http://host.docker.internal:1234/v1",
+  "auth": "none",
+  "model": "gemma-4-e4b"
+}
