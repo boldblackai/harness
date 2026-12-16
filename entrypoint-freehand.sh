@@ -34,22 +34,25 @@ if [ -d "$SKILLS_SRC" ] && [ ! -d "$FREEHAND_HOME/skills" ]; then
 	ln -sfn "$SKILLS_SRC" "$FREEHAND_HOME/skills"
 fi
 
+# Cross-agent key aliases so one single-provider env file works for every
+# adapter (GLM_API_KEY is hermes' Z.AI name, GOOGLE_API_KEY its Gemini
+# name; freehand's presets read ZAI_API_KEY / GEMINI_API_KEY). These run
+# on EVERY run, cloud or local, not only when seeding: a persisted
+# config.json names api_key_env ZAI_API_KEY, and it must keep resolving
+# even under `-e --local` (where a cloud-seeded config survives — this
+# entrypoint never rewrites one). The guards make them no-ops in
+# genuine local mode (no provider keys, LM Studio config).
+if [ -n "${GLM_API_KEY:-}" ] && [ -z "${ZAI_API_KEY:-}" ]; then
+	export ZAI_API_KEY="${GLM_API_KEY}"
+fi
+if [ -n "${GOOGLE_API_KEY:-}" ] && [ -z "${GEMINI_API_KEY:-}" ]; then
+	export GEMINI_API_KEY="${GOOGLE_API_KEY}"
+fi
+
 # First-run config seeding only. freehand never overwrites its own
 # config.json (an invalid file is a hard startup error, never replaced by
 # defaults), and neither do we: once the file exists it belongs to the user.
 if [ -n "${HARNESS_CLOUD_MODE:-}" ]; then
-	# Cross-agent key aliases so one single-provider env file works for
-	# every adapter (GLM_API_KEY is hermes' Z.AI name, GOOGLE_API_KEY its
-	# Gemini name; freehand's presets read ZAI_API_KEY / GEMINI_API_KEY).
-	# These run on EVERY cloud run, not only when seeding: a persisted
-	# config.json names api_key_env ZAI_API_KEY, and the variable has to
-	# exist on every later run too.
-	if [ -n "${GLM_API_KEY:-}" ] && [ -z "${ZAI_API_KEY:-}" ]; then
-		export ZAI_API_KEY="${GLM_API_KEY}"
-	fi
-	if [ -n "${GOOGLE_API_KEY:-}" ] && [ -z "${GEMINI_API_KEY:-}" ]; then
-		export GEMINI_API_KEY="${GOOGLE_API_KEY}"
-	fi
 	# Cloud mode: credentials come from the env file. freehand speaks four
 	# protocols and ships named service presets (openrouter, zai, gemini,
 	# deepseek, kimi, qwen, zhipu, minimax, xai, groq, mistral, bedrock,

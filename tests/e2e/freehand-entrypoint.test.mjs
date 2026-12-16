@@ -377,6 +377,34 @@ test("cloud mode: an untouched local seed with no provider keys stays as the loc
   }
 });
 
+test("key aliases: the GLM and GOOGLE aliases export in local mode too (a cloud-seeded config survives -e --local)", async () => {
+  const t = freshRoot();
+  try {
+    mkdirSync(t.home);
+    writeFileSync(
+      t.config,
+      '{"provider": "openai-chat", "api_key_env": "ZAI_API_KEY", "api_base": "https://api.z.ai/api/paas/v4"}',
+    );
+    const zai = await run(t, { GLM_API_KEY: "glm-key" }, [
+      "printenv",
+      "ZAI_API_KEY",
+    ]);
+    assert.equal(zai.stdout, "glm-key\n");
+    // The config is a user edit: local mode must not rewrite it either.
+    assert.equal(
+      readFileSync(t.config, "utf8"),
+      '{"provider": "openai-chat", "api_key_env": "ZAI_API_KEY", "api_base": "https://api.z.ai/api/paas/v4"}',
+    );
+    const gemini = await run(t, { GOOGLE_API_KEY: "google-key" }, [
+      "printenv",
+      "GEMINI_API_KEY",
+    ]);
+    assert.equal(gemini.stdout, "google-key\n");
+  } finally {
+    cleanup(t);
+  }
+});
+
 test("skills bridge: a fresh home gets a symlink to the skills source", async () => {
   const t = freshRoot();
   try {
