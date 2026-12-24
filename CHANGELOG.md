@@ -1,5 +1,47 @@
 # Changelog
 
+## [1.16.1] - 2026-12-24
+
+### Summary
+
+Dependency-refresh patch release, no CLI changes. The wrapped hermes-agent moves v1.0.1 → v1.0.6: five patch rollups that add `hermes machines` with named SSH machines as agent devices, fix mobile push notifications for relay-mode gateways, and bring a run of Desktop stability work. pi moves 1.8.0 → 1.10.0: Google AI Ultra plan sign-in, Radius memberships, GPT-6.3 Astra, and much faster rendering of long transcripts. The weekly sweep also refreshes pnpm, gh, uv, mise, and the `debian:stable-slim` base digest; the freehand-ai pin (0.1.5) re-enters the standard 7-day cooldown now that it has aged past its exemption window.
+
+### Dependency Updates
+
+- updated @earendil-works/pi-coding-agent from 1.8.0 to 1.10.0
+- updated hermes-agent from v1.0.1 to v1.0.6
+- updated pnpm from 12.27.0 to 12.30.0
+- updated mise from 2026.12.3 to 2026.12.10
+- updated gh from 2.106.1 to 2.108.0
+- updated uv from 0.13.13 to 0.13.17
+- refreshed the debian:stable-slim base image digest
+
+### Upstream Release Notes
+
+#### @earendil-works/pi-coding-agent 1.8.0 → 1.10.0
+
+**1.9.0** — Google AI Ultra plan sign-in: `/login google-ai-ultra` gives Gemini 4 Hydrogen, Neon and Carbon plus Gemini 3.5 Flash-Lite on the plan's monthly allowance. Codemode scripts look up namespaces and tools with the new `api()`, the `codemode` description shrinks to about a third, and tool listings move to a system-prompt section. `/model` ranks and labels models (`preset`, `hf cache`, `draft for <preset>`), and a fuzzy `--model` picks the lowest-rank match.
+
+**1.9.1** — Radius memberships ship (Radius extends pi, starting with Inference), with `deepseek-v4.1-flash` as the default. The system prompt gains a `model` section that follows model switches, so Qwen4 35B A3B no longer skips reasoning on about half its agent turns. Notable fixes: the exported session header now counts the same token and cost usage as `/session`; slow resizes and redraws of long transcripts (non-ASCII width measurement); `pi update` keeps a Bun shebang; pi no longer hangs on exit when a stdio MCP server's launcher leaves output open; Windows wrapper-launched MCP servers are no longer left running after a crash.
+
+**1.10.0** — GPT-6.3 Astra on the `openai` and `openai-codex` providers. llama.cpp thinking levels come from the chat template: `/thinking` offers exactly the levels the model reports, and a level turns thinking on even where the server sets `reasoning = off`. Long-transcript rendering reuses unchanged rows — a frame of a 50,000-line transcript drops from ~57 ms to ~8 ms. Breaking: codemode's `reachesTools` returns no tools; declare late-registering tools with `pi.registerPendingNamespace()` instead.
+
+#### hermes-agent v1.0.1 → v1.0.6
+
+**v1.0.2** — Ships the desktop builds v1.0.1 left out: macOS, Windows, Linux AppImages, the Microsoft Store app, Docker and the CLI all at one version. Desktop: switching chats no longer flickers or unmounts the composer; live dictation shows its transcript above the waveform; Portal Simple controls are reachable again. `hermes import` restores memory-provider files only under the paths the provider declares and keeps an undo point for every `--keep-host` replacement.
+
+**v1.0.3** — Patch rollup of ~372 PRs. Windows in-app updates drain the gateway themselves from this release on (v1.0.0–v1.0.2 Store apps hit 0x80073D02 while the background gateway runs — update with the gateway ended, once). The window also carries voice-engine additions, compaction summaries prepared ahead of time and reused by `/compress`, goals that re-check their blockers and resume, and hot-reload of an updated plugin's platform adapter; full curated notes ship with v1.1.0.
+
+**v1.0.4** — Patch rollup of ~146 PRs. Composer autocomplete from past prompts; model lists refresh when opened; Dictate becomes one on/off switch with live words; CLI-backed providers can be signed into from the desktop app; plugin auto-update is on by default; config writes gain a cross-process lock and compare-and-set; `security.require_https_downloads` opts out of the plain-http npm mirror.
+
+**v1.0.5** — Patch rollup of 358 PRs. Named SSH machines become agent devices with the `hermes machines` command; the desktop keeps the latest reply in view when a long chat resizes; plugins can keep skill edits out of automatic background reviews; adjustable completion-sound volume and an option to disable sidebar reveal on hover.
+
+**v1.0.6** — Mobile push notifications on Hermes Cloud: pairing could succeed while Team Gateway left push disconnected and restarts did not help — outgoing push now stays available in relay mode and survives gateway handovers (retry a partial mobile setup after the gateway updates). Also: the desktop says when it has recovered from a crash; inline images shrink and the session is guarded against a reset when a provider rejects an oversized request; gateway timeout messages say what did not answer.
+
+### Changes
+
+- 07157c1 deps: bump pi 1.8.0->1.10.0, pnpm 12.27.0->12.30.0, gh 2.106.1->2.108.0, uv 0.13.13->0.13.17, mise 2026.12.3->2026.12.10, hermes v1.0.1->v1.0.6; refresh debian:stable-slim digest (7-day cooldown) (#240)
+
 ## [1.16.0] - 2026-12-15
 
 ### Summary
