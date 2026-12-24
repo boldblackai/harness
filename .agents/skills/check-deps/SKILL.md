@@ -97,7 +97,7 @@ The uv-managed CPython pin matters beyond the interpreter: python-build-standalo
 
 **cosign / uv / uv-managed CPython**: pinned in BOTH `Dockerfile.hermes` and `Dockerfile.freehand` — the freehand variant carries copies of the hermes pins (including the cosign arch checksums). Bump BOTH files together, or the two variants drift apart.
 
-**freehand-ai**: Pinned in `Dockerfile.freehand` with a per-package cooldown exemption — `--exclude-newer-package 'freehand-ai=2999-01-01T00:00:00Z'` lets the exact pin resolve even when it is younger than 7 days (owner ruling, same precedent as the hermes v1.0.1 bump), while every transitive dependency keeps the `--exclude-newer` window. When checking, still report the pin's age and the exemption status; once the pin is ≥7 days old, the exemption flag can be dropped.
+**freehand-ai**: Pinned in `Dockerfile.freehand` and resolved under the same `--exclude-newer` window as every other dependency. A per-package exemption (`--exclude-newer-package 'freehand-ai=2999-01-01T00:00:00Z'`) is the exception, not the default: it applies only when a fresh pin ships younger than 7 days (owner ruling, same precedent as the hermes v1.0.1 bump) and must be dropped again once the pin crosses 7 days — done for the 0.1.5 pin on 2026-12-21. When checking, still report the pin's age; if a bump would land a pin younger than the window, flag that the exemption is needed.
 
 **debian:stable-slim**: The digest pins the exact image layer. If `docker pull` reports a different digest than what's in the Dockerfile, the base image has been updated. This requires re-pulling to get the new digest — mention this to the user rather than computing it automatically, since a pull may not always be desirable.
 

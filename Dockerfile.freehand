@@ -1,5 +1,5 @@
 ARG BASE_IMAGE=ghcr.io/boldblackai/harness:latest
-ARG UV_DIGEST=sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af
+ARG UV_DIGEST=sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9
 
 FROM ghcr.io/astral-sh/uv@${UV_DIGEST} AS uv-src
 
@@ -7,8 +7,8 @@ FROM ${BASE_IMAGE}
 
 USER root
 
-ARG UV_VERSION=0.13.13
-ARG UV_DIGEST=sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af
+ARG UV_VERSION=0.13.17
+ARG UV_DIGEST=sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9
 ARG COSIGN_VERSION=3.1.6
 ARG COSIGN_AMD64_SHA256=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
 ARG COSIGN_ARM64_SHA256=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
@@ -102,19 +102,17 @@ RUN --mount=type=secret,id=github_token \
 
 # freehand-ai is pinned by exact version and installed from PyPI (the
 # wheel is pure Python, so one instruction builds both arches). The 7-day
-# cooldown applies to every transitive dependency at resolution time via
+# cooldown applies to every dependency at resolution time via
 # --exclude-newer (matching the pnpm rule the base image enforces). The
-# pin itself — 0.1.5, published 2026-12-09, 5 days old — is exempted
-# per-package by owner ruling (the hermes v1.0.1 precedent, 18abc09):
-# 0.1.5 carries security fixes (terminal control-sequence stripping #422;
-# ~/.freehand created 0700 #412) worth shipping ahead of the window.
-# Re-verified against 0.1.5 on the image's 3.14.10 stack: same CLI
-# surface, keyless exit codes, and preset values.
+# pin itself rode a per-package exemption (owner ruling 2026-12-12, the
+# hermes v1.0.1 precedent, 18abc09) while it was younger than 7 days;
+# 0.1.5 crossed that window on 2026-12-16, so the exemption flag is
+# dropped again. Reinstate it only if a future pin ships younger than
+# 7 days.
 RUN set -eux && \
     uv python install --no-cache 3.14.10 \
     && uv venv /opt/freehand --python 3.14.10 \
     && VIRTUAL_ENV=/opt/freehand uv pip install --no-cache-dir \
-        --exclude-newer-package "freehand-ai=2999-01-01T00:00:00Z" \
         --exclude-newer="$(date -u -d '7 days ago' '+%Y-%m-%dT%H:%M:%SZ')" \
         "freehand-ai==${FREEHAND_VERSION}" \
     && ln -sf /opt/freehand/bin/freehand /usr/local/bin/freehand \
