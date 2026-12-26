@@ -113,6 +113,22 @@ export function normalizeCwd(cwd, home) {
   }
   return normalized;
 }
+// New contract (issue #116): the persistence key is the UUID in
+// <workspace>/.harness/project-id. Tests read it AFTER a CLI run.
+export function readProjectKey(workDir) {
+  try {
+    const content = fs
+      .readFileSync(path.join(workDir, ".harness", "project-id"), "utf8")
+      .trim();
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      content,
+    )
+      ? content
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Returns true if util-linux `script -qfec` works (needed for PTY tests). */
 export function hasScript() {
