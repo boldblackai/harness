@@ -545,3 +545,38 @@ test("--volumes with multi-colon options preserves the full option suffix", () =
     fs.rmSync(extraDir, { recursive: true, force: true });
   }
 });
+
+// ---- --help parity (issue #243 adapter file split) --------------------------
+
+test("--help lists every adapter on the -a/--agent line (byte-identical pin)", () => {
+  // The adapter classes moved from src/harness.ts into src/adapters/*.ts.
+  // The user-facing usage text must not move by a byte: pin the exact
+  // -a/--agent line (indentation, flag shape, adapter list order, default),
+  // and prove no runtime invocation happens on --help.
+  const r = runCli(["--help"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(
+    runtimeArgsAny(r.stdout),
+    null,
+    "--help must exit before any docker/container invocation",
+  );
+  const line = r.stdout.split("\n").find((l) => l.startsWith("  -a, --agent"));
+  assert.equal(
+    line,
+    "  -a, --agent <name>     Select the coding agent adapter: pi, opencode, hermes, freehand (default: pi)",
+    "--help adapter line changed across the adapter file split",
+  );
+  for (const agent of ["pi", "opencode", "hermes", "freehand"]) {
+    assert.ok(line.includes(agent), `--help must list ${agent}`);
+  }
+});
+
+test("-h alias prints the same help text as --help", () => {
+  // The alias map declares { h: "help" }; the help exit path must be
+  // identical for both spellings.
+  const rShort = runCli(["-h"]);
+  const rLong = runCli(["--help"]);
+  assert.equal(rShort.status, 0, rShort.stderr);
+  assert.equal(rLong.status, 0, rLong.stderr);
+  assert.equal(rShort.stdout, rLong.stdout);
+});
