@@ -60,7 +60,7 @@ RUN set -eux; \
         attempt=$((attempt+1)); sleep 15; \
     done; \
     attempt=1; \
-    until pnpm install -g @earendil-works/pi-coding-agent@1.10.0; do \
+    until pnpm install -g @earendil-works/pi-coding-agent@1.11.0; do \
         if [ "$attempt" -ge 5 ]; then echo "pnpm install failed after $attempt attempts" >&2; exit 1; fi; \
         echo "pnpm install attempt $attempt failed; retrying in 15s"; \
         attempt=$((attempt+1)); sleep 15; \
@@ -73,10 +73,10 @@ RUN set -eux; \
 COPY pi/models.json /etc/harness/pi-defaults/models.json
 
 # Install mise (polyglot version manager)
-# Checksums from: https://github.com/jdx/mise/releases/download/v2026.12.10/SHASUMS256.txt
-ENV MISE_VERSION=2026.12.10
-ENV MISE_AMD64_SHA256=9de5b9bcd0b7e06762581ec0294a6b3bca49da30833a63256287a6ef87572470
-ENV MISE_ARM64_SHA256=c24055395affb92b0382529f5761fe3bb825094b03a5aaca37b91f47d2ba2de5
+# Checksums from: https://github.com/jdx/mise/releases/download/v2026.12.16/SHASUMS256.txt
+ENV MISE_VERSION=2026.12.16
+ENV MISE_AMD64_SHA256=18b1203efc742337a38bac69d0ad0e083ac1209c1f0f5ba63d69cce79d5cc3c5
+ENV MISE_ARM64_SHA256=2080b1cbac90a3a6304233138ef5387229c03da188a063cc1aa3ff02b532ce2f
 RUN set -eux && \
     ARCH="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     case "${ARCH}" in \
