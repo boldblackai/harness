@@ -130,7 +130,6 @@ export function readProjectKey(workDir) {
   }
 }
 
-
 /** Returns true if util-linux `script -qfec` works (needed for PTY tests). */
 export function hasScript() {
   if (

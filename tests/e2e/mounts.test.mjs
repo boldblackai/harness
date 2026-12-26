@@ -336,7 +336,10 @@ test("--volumes is forwarded alongside interactive persistence mounts", () => {
 
     // interactive non-ephemeral path created the persist dir under XDG
     const nCwd = readProjectKey(localWork);
-  assert.ok(nCwd, ".harness/project-id marker should exist after the interactive run");
+    assert.ok(
+      nCwd,
+      ".harness/project-id marker should exist after the interactive run",
+    );
     assert.equal(
       fs.existsSync(path.join(xdgData, "harness", nCwd, "pi")),
       true,
@@ -776,7 +779,10 @@ test("hermes interactive (no --ephemeral) creates persistence dir and mounts", (
 
   // Host-side persistence dir must be created under XDG.
   const nCwd = readProjectKey(localWork);
-  assert.ok(nCwd, ".harness/project-id marker should exist after the interactive run");
+  assert.ok(
+    nCwd,
+    ".harness/project-id marker should exist after the interactive run",
+  );
   assert.equal(
     fs.existsSync(path.join(xdgData, "harness", nCwd, "hermes")),
     true,
@@ -829,7 +835,10 @@ test("freehand interactive (no --ephemeral) creates persistence dir and mounts",
 
   // Host-side persistence dir must be created under XDG.
   const nCwd = readProjectKey(localWork);
-  assert.ok(nCwd, ".harness/project-id marker should exist after the interactive run");
+  assert.ok(
+    nCwd,
+    ".harness/project-id marker should exist after the interactive run",
+  );
   assert.equal(
     fs.existsSync(path.join(xdgData, "harness", nCwd, "freehand")),
     true,
@@ -1291,7 +1300,10 @@ test("interactive (PTY) persists ~/.config at XDG_DATA_HOME/harness/<cwd>/xdg_co
   });
   assert.equal(r.status, 0, r.stderr);
   const nCwd = readProjectKey(localWork);
-  assert.ok(nCwd, ".harness/project-id marker should exist after the interactive run");
+  assert.ok(
+    nCwd,
+    ".harness/project-id marker should exist after the interactive run",
+  );
   // Host dir is created one level above the per-agent (pi) root.
   assert.equal(
     fs.existsSync(path.join(xdgData, "harness", nCwd, "xdg_config")),
