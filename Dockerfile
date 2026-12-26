@@ -73,10 +73,10 @@ RUN set -eux; \
 COPY pi/models.json /etc/harness/pi-defaults/models.json
 
 # Install mise (polyglot version manager)
-# Checksums from: https://github.com/jdx/mise/releases/download/v2026.12.10/SHASUMS256.txt
-ENV MISE_VERSION=2026.12.10
-ENV MISE_AMD64_SHA256=9de5b9bcd0b7e06762581ec0294a6b3bca49da30833a63256287a6ef87572470
-ENV MISE_ARM64_SHA256=c24055395affb92b0382529f5761fe3bb825094b03a5aaca37b91f47d2ba2de5
+# Checksums from: https://github.com/jdx/mise/releases/download/v2026.12.13/SHASUMS256.txt
+ENV MISE_VERSION=2026.12.13
+ENV MISE_AMD64_SHA256=5f60bd854e7d8c8d48554dd4e15e10d62225755413b1e8fd3a08eebff482acdf
+ENV MISE_ARM64_SHA256=cd01b6306bb8e9fc9d5620b8ef9715b48462e1d7e064b65a1bf0f32e3368535f
 RUN set -eux && \
     ARCH="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     case "${ARCH}" in \
