@@ -7,6 +7,12 @@ import os from "node:os";
 import path from "node:path";
 import minimist, { type ParsedArgs } from "minimist";
 
+import { FreehandAdapter } from "./adapters/freehand";
+import { HermesAdapter } from "./adapters/hermes";
+import { OpenCodeAdapter } from "./adapters/opencode";
+import { PiAdapter } from "./adapters/pi";
+import type { AgentAdapter } from "./adapters/types";
+
 const SECCOMP_PROFILE = path.join(
   __dirname,
   "seccomp-profiles",
@@ -37,17 +43,6 @@ interface Args extends ParsedArgs {
   port?: string[];
   network?: string;
   egress?: string;
-}
-
-interface AgentOptions {
-  prompt: string | null;
-  model: string | null;
-  envFilePaths: string[];
-}
-
-interface PersistMount {
-  hostSubpath: string;
-  containerPath: string;
 }
 
 interface LocalImage {
@@ -328,119 +323,6 @@ function appleContainerAvailable(): boolean {
     }
   }
   return appleContainerAvailableMemo;
-}
-
-interface AgentAdapter {
-  buildCommand(options: AgentOptions): string[];
-  extraDockerArgs?(options: AgentOptions): string[];
-  persistMounts?(): PersistMount[];
-  // Container directory where this agent loads global context files. The
-  // host's ~/.agents/AGENTS.md and ~/.claude/CLAUDE.md are bind-mounted into
-  // this directory (as AGENTS.md / CLAUDE.md) when present.
-  contextDir?(): string;
-}
-
-class PiAdapter implements AgentAdapter {
-  buildCommand({ prompt, model, envFilePaths }: AgentOptions): string[] {
-    // In local mode (no env file), pass --provider ollama so pi routes
-    // the model to the local LM Studio provider. Without this, model names
-    // containing slashes (e.g. HuggingFace IDs like "qwen/qwen3.5-9b") are
-    // misinterpreted as provider/model format, causing pi to silently ignore
-    // --model and fall back to a default that may require cloud credentials.
-    const providerArgs =
-      envFilePaths.length === 0 && model ? ["--provider", "ollama"] : [];
-    const modelArgs = model ? ["--model", model] : [];
-    if (prompt !== null) {
-      return ["pi", "-p", prompt, ...providerArgs, ...modelArgs];
-    }
-    return ["pi", ...providerArgs, ...modelArgs];
-  }
-
-  persistMounts(): PersistMount[] {
-    return [
-      { hostSubpath: "", containerPath: "/home/harness/.pi/agent" },
-      { hostSubpath: "npm", containerPath: "/home/harness/.local/share/npm" },
-    ];
-  }
-
-  contextDir(): string {
-    return "/home/harness/.pi/agent";
-  }
-}
-
-class OpenCodeAdapter implements AgentAdapter {
-  buildCommand({ prompt }: AgentOptions): string[] {
-    if (prompt !== null) {
-      return ["opencode", "run", prompt];
-    }
-    return ["opencode"];
-  }
-
-  extraDockerArgs({ model }: AgentOptions): string[] {
-    return model ? ["-e", `OPENCODE_MODEL=${model}`] : [];
-  }
-
-  persistMounts(): PersistMount[] {
-    return [
-      {
-        hostSubpath: "config",
-        containerPath: "/home/harness/.config/opencode",
-      },
-      {
-        hostSubpath: "share",
-        containerPath: "/home/harness/.local/share/opencode",
-      },
-      {
-        hostSubpath: "state",
-        containerPath: "/home/harness/.local/state/opencode",
-      },
-    ];
-  }
-
-  contextDir(): string {
-    return "/home/harness/.config/opencode";
-  }
-}
-
-class HermesAdapter implements AgentAdapter {
-  buildCommand({ prompt, model }: AgentOptions): string[] {
-    const args = ["hermes", "chat"];
-    if (model) args.push("-m", model);
-    if (prompt !== null) args.push("-q", prompt);
-    return args;
-  }
-
-  persistMounts(): PersistMount[] {
-    return [{ hostSubpath: "", containerPath: "/home/harness/.hermes" }];
-  }
-
-  contextDir(): string {
-    return "/home/harness/.hermes";
-  }
-}
-
-class FreehandAdapter implements AgentAdapter {
-  buildCommand({ prompt, model }: AgentOptions): string[] {
-    // freehand -p runs headless (activity on stderr, final summary on
-    // stdout) and bare `freehand` is the interactive TUI — a 1:1 mapping
-    // onto harness's one-shot vs interactive modes, no subcommand
-    // indirection (unlike hermes' `chat -q` or opencode's `run`).
-    const args: string[] = [];
-    if (model) args.push("--model", model);
-    if (prompt !== null) args.push("-p", prompt);
-    return ["freehand", ...args];
-  }
-
-  persistMounts(): PersistMount[] {
-    // freehand keeps everything under one root: auth.json, config.json,
-    // sessions/, personal skills, and the per-folder trust answers.
-    return [{ hostSubpath: "", containerPath: "/home/harness/.freehand" }];
-  }
-
-  contextDir(): string {
-    // The person's own instructions are read from ~/.freehand/AGENTS.md.
-    return "/home/harness/.freehand";
-  }
 }
 
 const IDENTITY_REGEXP =
