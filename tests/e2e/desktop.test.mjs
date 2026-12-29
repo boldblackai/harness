@@ -6,7 +6,6 @@ import { test } from "node:test";
 
 import {
   WORK_DIR,
-  normalizeCwd,
   runCli,
   runtimeArgsAny,
   setupIfNecessary,
@@ -186,17 +185,30 @@ function persistHome() {
   return { homeDir, xdgData };
 }
 
+// Project identity marker (issue #116): persistence is keyed by the UUID in
+// <workspace>/.harness/project-id, not by the workspace path.
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Reads the project identity UUID from <workspace>/.harness/project-id. */
+function readProjectId(workspace) {
+  return fs
+    .readFileSync(path.join(workspace, ".harness", "project-id"), "utf8")
+    .trim();
+}
+
 test("desktop keeps persistence (interactive-style sessions survive)", () => {
   const { homeDir, xdgData } = persistHome();
   const r = runCli(["desktop"], {
     extraEnv: { HOME: homeDir, XDG_DATA_HOME: xdgData },
   });
   assert.equal(r.status, 0, r.stderr);
-  const nCwd = normalizeCwd(WORK_DIR, homeDir);
+  const projectId = readProjectId(WORK_DIR);
+  assert.match(projectId, UUID_RE);
   assert.equal(
-    fs.existsSync(path.join(xdgData, "harness", nCwd, "hermes")),
+    fs.existsSync(path.join(xdgData, "harness", projectId, "hermes")),
     true,
-    `XDG_DATA_HOME/harness/${nCwd}/hermes/ should be created for desktop runs`,
+    `XDG_DATA_HOME/harness/${projectId}/hermes/ should be created for desktop runs`,
   );
 });
 
@@ -207,9 +219,10 @@ test("desktop keeps persistence with piped stdin", () => {
     input: "piped text",
   });
   assert.equal(r.status, 0, r.stderr);
-  const nCwd = normalizeCwd(WORK_DIR, homeDir);
+  const projectId = readProjectId(WORK_DIR);
+  assert.match(projectId, UUID_RE);
   assert.equal(
-    fs.existsSync(path.join(xdgData, "harness", nCwd, "hermes")),
+    fs.existsSync(path.join(xdgData, "harness", projectId, "hermes")),
     true,
     "piped stdin must not demote a desktop run to ephemeral",
   );

@@ -686,6 +686,82 @@ function xdgDataDir(): string {
   );
 }
 
+// Project identity marker (issue #116): the persistence key is the UUID stored
+// in <workspace>/.harness/project-id instead of the path, so renaming a
+// directory keeps its persistence identity and recreating one starts fresh.
+// The file holds the UUID only — never the path — and is owner read-write
+// (0600).
+const PROJECT_MARKER_FILE = path.join(".harness", "project-id");
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function readProjectId(workspace: string): string | null {
+  try {
+    const content = fs
+      .readFileSync(path.join(workspace, PROJECT_MARKER_FILE), "utf8")
+      .trim();
+    return UUID_RE.test(content) ? content : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeProjectId(workspace: string): string | null {
+  try {
+    fs.mkdirSync(path.join(workspace, path.dirname(PROJECT_MARKER_FILE)), {
+      recursive: true,
+    });
+    const id = randomUUID();
+    fs.writeFileSync(path.join(workspace, PROJECT_MARKER_FILE), `${id}\n`, {
+      mode: 0o600,
+    });
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve the persistence key for a project directory.
+ *
+ * Returns the UUID from <workspace>/.harness/project-id (written on the first
+ * persistence-using run). Falls back to the legacy path-derived key with a
+ * warning when the project directory is not writable, and migrates an
+ * existing path-keyed persistence directory to the new UUID key so upgrading
+ * installs keep their data.
+ */
+function persistenceKey(workspace: string): string {
+  const existing = readProjectId(workspace);
+  if (existing) {
+    return existing;
+  }
+  const legacyKey = normalizeCwd(workspace);
+  const legacyDir = path.join(xdgDataDir(), "harness", legacyKey);
+  const id = writeProjectId(workspace);
+  if (id === null) {
+    console.error(
+      `harness: WARNING: ${workspace} is not writable — no .harness/project-id marker could be written; falling back to the path-based persistence key`,
+    );
+    return legacyKey;
+  }
+  if (fs.existsSync(legacyDir)) {
+    try {
+      fs.renameSync(legacyDir, path.join(xdgDataDir(), "harness", id));
+    } catch {
+      console.error(
+        `harness: WARNING: could not migrate persistence data at ${legacyDir} to the project-id key; keeping the path-based persistence key`,
+      );
+      try {
+        fs.rmSync(path.join(workspace, PROJECT_MARKER_FILE), { force: true });
+      } catch {
+        // best effort; never block the run over marker cleanup
+      }
+      return legacyKey;
+    }
+  }
+  return id;
+}
+
 function getImage(agent: string): string {
   const tag = agent === "pi" ? IMAGE_TAG : `${agent}-${IMAGE_TAG}`;
   return `${REGISTRY}:${tag}`;
@@ -1633,12 +1709,22 @@ async function run(prompt: string | null): Promise<void> {
       const persistRoot = path.join(
         xdgDataDir(),
         "harness",
-        normalizeCwd(workspace),
+        persistenceKey(workspace),
         agentName,
       );
-      // Deprecation warning for old .harness/ directory
+      // Deprecation warning for old .harness/ directory. Our own project-id
+      // marker (.harness/project-id) lives in the same directory and is not
+      // legacy data.
       const oldHarnessDir = path.join(workspace, ".harness");
-      if (fs.existsSync(oldHarnessDir)) {
+      let legacyHarnessEntries: string[] = [];
+      try {
+        legacyHarnessEntries = fs
+          .readdirSync(oldHarnessDir)
+          .filter((entry) => entry !== "project-id");
+      } catch {
+        // missing or unreadable — nothing legacy to warn about
+      }
+      if (legacyHarnessEntries.length > 0) {
         console.error(
           `harness: WARNING: found ${oldHarnessDir}/ — persistence data now lives at ${persistRoot}. To migrate session data, copy the contents of .harness/${agentName}/ to the new location. Otherwise this directory can be safely deleted.`,
         );
