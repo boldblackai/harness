@@ -16,13 +16,24 @@ import {
   hasScript,
   makeContainerShim,
   makeDockerShim,
-  normalizeCwd,
   runCli,
   runtimeArgsAny,
   setupIfNecessary,
 } from "./helpers.mjs";
 
 setupIfNecessary();
+
+// ---- project identity marker (issue #116) -----------------------------------
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Reads the project identity UUID from <workspace>/.harness/project-id. */
+function readProjectId(workspace) {
+  return fs
+    .readFileSync(path.join(workspace, ".harness", "project-id"), "utf8")
+    .trim();
+}
 
 // ---- persistence behaviour --------------------------------------------------
 
@@ -87,12 +98,13 @@ test("piped stdin is implicitly ephemeral and forwards prompt", () => {
   assert.match(a[idx + 2], /piped/);
 });
 
-test("interactive (PTY) creates persistence dir at XDG_DATA_HOME/harness/<normalized>/<agent>/", () => {
+test("interactive (PTY) creates persistence dir at XDG_DATA_HOME/harness/<project-uuid>/<agent>/", () => {
   // Inverse of the two implicit-ephemeral cases above: when the user is
   // truly interactive (TTY, no -p, no piped stdin) and does NOT pass
   // --ephemeral, the run() path must materialize the persistence dirs the
   // adapter advertises via persistMounts(). For the pi adapter the persist
-  // root is `$XDG_DATA_HOME/harness/<normalized-cwd>/pi/`.
+  // root is `$XDG_DATA_HOME/harness/<project-uuid>/pi/`, keyed by the UUID
+  // stored in <workspace>/.harness/project-id (issue #116).
   //
   // This locks the boundary so a future refactor can't accidentally drop
   // the fs.mkdirSync() call or invert the `effectiveEphemeral` flag.
@@ -122,18 +134,21 @@ test("interactive (PTY) creates persistence dir at XDG_DATA_HOME/harness/<normal
     encoding: "utf8",
   });
   assert.equal(r.status, 0, r.stderr);
-  const nCwd = normalizeCwd(localWork, homeDir);
+  const projectId = readProjectId(localWork);
+  assert.match(
+    projectId,
+    UUID_RE,
+    ".harness/project-id must hold the project identity UUID",
+  );
   assert.equal(
-    fs.existsSync(path.join(xdgData, "harness", nCwd, "pi")),
+    fs.existsSync(path.join(xdgData, "harness", projectId, "pi")),
     true,
-    `XDG_DATA_HOME/harness/${nCwd}/pi/ should be created in interactive mode without --ephemeral`,
+    `XDG_DATA_HOME/harness/${projectId}/pi/ should be created in interactive mode without --ephemeral`,
   );
-  // .harness/ must NOT be created in CWD
-  assert.equal(
-    fs.existsSync(path.join(localWork, ".harness")),
-    false,
-    ".harness/ must NOT be created in CWD (XDG migration)",
-  );
+  // .harness/ in the CWD holds only the project-id marker (no legacy data)
+  assert.deepEqual(fs.readdirSync(path.join(localWork, ".harness")), [
+    "project-id",
+  ]);
   // And the docker args must include a -v mount targeting /home/harness/.pi/agent.
   const cleaned = r.stdout.replace(/\r/g, "");
   const a = runtimeArgsAny(cleaned);
@@ -293,13 +308,15 @@ test("opencode interactive (no --ephemeral) creates all three persistence dirs a
   );
   assert.equal(r.status, 0, r.stderr);
 
-  // All three host-side persistence buckets must be created under XDG.
-  const nCwd = normalizeCwd(localWork, homeDir);
+  // All three host-side persistence buckets must be created under XDG,
+  // keyed by the project identity UUID (issue #116).
+  const projectId = readProjectId(localWork);
+  assert.match(projectId, UUID_RE);
   for (const sub of ["config", "share", "state"]) {
     assert.equal(
-      fs.existsSync(path.join(xdgData, "harness", nCwd, "opencode", sub)),
+      fs.existsSync(path.join(xdgData, "harness", projectId, "opencode", sub)),
       true,
-      `XDG_DATA_HOME/harness/${nCwd}/opencode/${sub}/ should be created in interactive mode`,
+      `XDG_DATA_HOME/harness/${projectId}/opencode/${sub}/ should be created in interactive mode`,
     );
   }
 
@@ -322,7 +339,7 @@ test("opencode interactive (no --ephemeral) creates all three persistence dirs a
 
 // ---- CWD normalization (XDG persistence) ----------------------------------
 
-test("normalizeCwd: CWD under home strips prefix, replaces / with _", () => {
+test("project identity: CWD under home persists under its uuid key", () => {
   const which = spawnSync("sh", ["-c", "command -v script"], {
     encoding: "utf8",
   });
@@ -346,17 +363,19 @@ test("normalizeCwd: CWD under home strips prefix, replaces / with _", () => {
       encoding: "utf8",
     });
     assert.equal(r.status, 0, r.stderr);
+    const projectId = readProjectId(projectDir);
+    assert.match(projectId, UUID_RE, "marker must hold the project uuid");
     assert.equal(
-      fs.existsSync(path.join(xdgData, "harness", "_projects_foo", "pi")),
+      fs.existsSync(path.join(xdgData, "harness", projectId, "pi")),
       true,
-      "persist dir should be at XDG_DATA_HOME/harness/_projects_foo/pi/",
+      "persist dir should be at XDG_DATA_HOME/harness/<project-uuid>/pi/",
     );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
-test("normalizeCwd: CWD is exactly home dir → uses _home", () => {
+test("project identity: CWD is exactly home dir → persists under uuid", () => {
   const which = spawnSync("sh", ["-c", "command -v script"], {
     encoding: "utf8",
   });
@@ -386,17 +405,19 @@ test("normalizeCwd: CWD is exactly home dir → uses _home", () => {
       },
     );
     assert.equal(r.status, 0, r.stderr);
+    const projectId = readProjectId(homeDir);
+    assert.match(projectId, UUID_RE, "marker must hold the project uuid");
     assert.equal(
-      fs.existsSync(path.join(xdgData, "harness", "_home", "pi")),
+      fs.existsSync(path.join(xdgData, "harness", projectId, "pi")),
       true,
-      "persist dir should be at XDG_DATA_HOME/harness/_home/pi/",
+      "persist dir should be at XDG_DATA_HOME/harness/<project-uuid>/pi/",
     );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
-test("normalizeCwd: CWD not under home keeps full path with slashes replaced", () => {
+test("project identity: CWD not under home persists under its uuid key", () => {
   const which = spawnSync("sh", ["-c", "command -v script"], {
     encoding: "utf8",
   });
@@ -426,12 +447,179 @@ test("normalizeCwd: CWD not under home keeps full path with slashes replaced", (
       true,
       "harness root should exist in XDG_DATA_HOME",
     );
+    // The CWD only gets the project identity marker — no legacy data dirs.
+    assert.deepEqual(fs.readdirSync(path.join(sandboxDir, ".harness")), [
+      "project-id",
+    ]);
+    assert.match(readProjectId(sandboxDir), UUID_RE);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// ---- Project identity semantics (issue #116) --------------------------------
+
+// Shared PTY runner for the project-identity tests: same container-shim
+// style as the interactive persistence tests above.
+function ptyRun(cwd, homeDir, xdgData) {
+  return spawnSync("script", ["-qfec", `node ${CLI}`, "/dev/null"], {
+    cwd,
+    env: {
+      ...process.env,
+      PATH: `${SHIM_DIR}:${process.env.PATH}`,
+      HARNESS_IMAGE_TAG: "test-tag",
+      HOME: homeDir,
+      XDG_DATA_HOME: xdgData,
+    },
+    encoding: "utf8",
+  });
+}
+
+function needsScript() {
+  return (
+    spawnSync("sh", ["-c", "command -v script"], { encoding: "utf8" })
+      .status === 0
+  );
+}
+
+test("project identity: renaming the workspace keeps the identity (same uuid key)", () => {
+  if (!needsScript()) return;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "harness-rename-"));
+  const homeDir = path.join(tmp, "home");
+  const workDir = path.join(homeDir, "work");
+  fs.mkdirSync(workDir, { recursive: true });
+  const xdgData = path.join(tmp, "xdg-data");
+  fs.mkdirSync(xdgData, { recursive: true });
+  try {
+    const r1 = ptyRun(workDir, homeDir, xdgData);
+    assert.equal(r1.status, 0, r1.stderr);
+    const id1 = readProjectId(workDir);
+    assert.match(id1, UUID_RE);
     assert.equal(
-      fs.existsSync(path.join(sandboxDir, ".harness")),
-      false,
-      ".harness/ must NOT be created in CWD",
+      fs.existsSync(path.join(xdgData, "harness", id1, "pi")),
+      true,
+      "first run should create the uuid-keyed persist dir",
+    );
+
+    // Rename the workspace: the marker moves with it, so the identity —
+    // and therefore the persist dir — is unchanged.
+    const renamed = path.join(homeDir, "renamed");
+    fs.renameSync(workDir, renamed);
+    const r2 = ptyRun(renamed, homeDir, xdgData);
+    assert.equal(r2.status, 0, r2.stderr);
+    assert.equal(
+      readProjectId(renamed),
+      id1,
+      "renamed workspace must keep the same project uuid",
+    );
+    assert.equal(
+      fs.existsSync(path.join(xdgData, "harness", id1, "pi")),
+      true,
+      "the same uuid-keyed persist dir must be reused after a rename",
     );
   } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("project identity: recreating the workspace starts a fresh identity", () => {
+  if (!needsScript()) return;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "harness-recreate-"));
+  const homeDir = path.join(tmp, "home");
+  const workDir = path.join(homeDir, "work");
+  fs.mkdirSync(workDir, { recursive: true });
+  const xdgData = path.join(tmp, "xdg-data");
+  fs.mkdirSync(xdgData, { recursive: true });
+  try {
+    const r1 = ptyRun(workDir, homeDir, xdgData);
+    assert.equal(r1.status, 0, r1.stderr);
+    const id1 = readProjectId(workDir);
+    assert.match(id1, UUID_RE);
+
+    // Delete and recreate the workspace: no marker → a new uuid is minted.
+    fs.rmSync(workDir, { recursive: true, force: true });
+    fs.mkdirSync(workDir, { recursive: true });
+    const r2 = ptyRun(workDir, homeDir, xdgData);
+    assert.equal(r2.status, 0, r2.stderr);
+    const id2 = readProjectId(workDir);
+    assert.match(id2, UUID_RE);
+    assert.notEqual(id2, id1, "recreated workspace must get a fresh uuid");
+    assert.equal(
+      fs.existsSync(path.join(xdgData, "harness", id2, "pi")),
+      true,
+      "the fresh uuid-keyed persist dir must be created",
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("project identity: legacy path-keyed persist dir migrates to the uuid key on first use", () => {
+  if (!needsScript()) return;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "harness-legacy-"));
+  const homeDir = path.join(tmp, "home");
+  const workDir = path.join(homeDir, "work");
+  fs.mkdirSync(workDir, { recursive: true });
+  const xdgData = path.join(tmp, "xdg-data");
+  fs.mkdirSync(xdgData, { recursive: true });
+  // Legacy layout (pre-#116): the path-derived key. With HOME=homeDir,
+  // normalizeCwd(workDir) is "_work".
+  const legacyDir = path.join(xdgData, "harness", "_work");
+  fs.mkdirSync(path.join(legacyDir, "pi"), { recursive: true });
+  fs.writeFileSync(path.join(legacyDir, "pi", "sentinel"), "keepme\n");
+  try {
+    const r = ptyRun(workDir, homeDir, xdgData);
+    assert.equal(r.status, 0, r.stderr);
+    const id = readProjectId(workDir);
+    assert.match(id, UUID_RE);
+    assert.equal(
+      fs.existsSync(path.join(xdgData, "harness", id, "pi", "sentinel")),
+      true,
+      "legacy persistence data must move under the uuid key",
+    );
+    assert.equal(
+      fs.existsSync(legacyDir),
+      false,
+      "the legacy path-keyed dir must be renamed away",
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("project identity: unwritable workspace falls back to the path key with a warning", () => {
+  if (!needsScript()) return;
+  if (typeof process.getuid === "function" && process.getuid() === 0) {
+    return; // chmod 0o500 cannot block root — skip rather than mislead
+  }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "harness-unwrit-"));
+  const workDir = path.join(tmp, "work");
+  fs.mkdirSync(workDir, { recursive: true });
+  const xdgData = path.join(tmp, "xdg-data");
+  fs.mkdirSync(xdgData, { recursive: true });
+  fs.chmodSync(workDir, 0o500); // read/execute only — writes fail
+  try {
+    const r = ptyRun(workDir, tmp, xdgData);
+    assert.equal(r.status, 0, r.stderr);
+    const combined = r.stdout + r.stderr;
+    assert.match(
+      combined,
+      /not writable[\s\S]*falling back to the path-based persistence key/,
+      "should warn that the path-based key is used as a fallback",
+    );
+    assert.equal(
+      fs.existsSync(path.join(workDir, ".harness")),
+      false,
+      "no project-id marker can be written in an unwritable workspace",
+    );
+    // With HOME=tmp, normalizeCwd(workDir) is "_work".
+    assert.equal(
+      fs.existsSync(path.join(xdgData, "harness", "_work", "pi")),
+      true,
+      "persist dir should use the legacy path-derived key",
+    );
+  } finally {
+    fs.chmodSync(workDir, 0o700);
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
@@ -461,9 +649,10 @@ test("interactive mode creates mise dir and mounts it at /home/harness/.local/sh
       encoding: "utf8",
     });
     assert.equal(r.status, 0, r.stderr);
-    // Verify mise data dir on host
-    const nCwd = normalizeCwd(workDir, tmp);
-    const miseDir = path.join(xdgData, "harness", nCwd, "pi", "mise");
+    // Verify mise data dir on host (keyed by the project identity uuid)
+    const projectId = readProjectId(workDir);
+    assert.match(projectId, UUID_RE);
+    const miseDir = path.join(xdgData, "harness", projectId, "pi", "mise");
     assert.equal(
       fs.existsSync(miseDir),
       true,
@@ -473,7 +662,7 @@ test("interactive mode creates mise dir and mounts it at /home/harness/.local/sh
     const miseStateDir = path.join(
       xdgData,
       "harness",
-      nCwd,
+      projectId,
       "pi",
       "mise-state",
     );
@@ -495,7 +684,7 @@ test("interactive mode creates mise dir and mounts it at /home/harness/.local/sh
       `expected mise state volume mount in: ${a.join(" ")}`,
     );
     // Verify npm dir on host
-    const npmDir = path.join(xdgData, "harness", nCwd, "pi", "npm");
+    const npmDir = path.join(xdgData, "harness", projectId, "pi", "npm");
     assert.equal(
       fs.existsSync(npmDir),
       true,
@@ -599,7 +788,7 @@ test("XDG_DATA_HOME override: persist dirs created at custom location", () => {
 
 // ---- No-.harness/ and deprecation tests ------------------------------------
 
-test("no .harness/ directory is ever created in the CWD (XDG migration)", () => {
+test(".harness/ in the CWD holds only the project-id marker; persistence lives under XDG", () => {
   const which = spawnSync("sh", ["-c", "command -v script"], {
     encoding: "utf8",
   });
@@ -622,10 +811,15 @@ test("no .harness/ directory is ever created in the CWD (XDG migration)", () => 
       encoding: "utf8",
     });
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(
-      fs.existsSync(path.join(workDir, ".harness")),
-      false,
-      ".harness/ must NEVER be created in the CWD",
+    // The CWD gets exactly one entry in .harness/: the project identity
+    // marker. No legacy persistence data (agent/session dirs) is written.
+    assert.deepEqual(fs.readdirSync(path.join(workDir, ".harness")), [
+      "project-id",
+    ]);
+    assert.match(
+      readProjectId(workDir),
+      UUID_RE,
+      "marker must hold the project uuid",
     );
     assert.equal(
       fs.existsSync(path.join(xdgData, "harness")),
