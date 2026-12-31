@@ -1,5 +1,5 @@
 ARG BASE_IMAGE=ghcr.io/boldblackai/harness:latest
-ARG UV_DIGEST=sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9
+ARG UV_DIGEST=sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f
 
 FROM ghcr.io/astral-sh/uv@${UV_DIGEST} AS uv-src
 
@@ -7,12 +7,12 @@ FROM ${BASE_IMAGE}
 
 USER root
 
-ARG UV_VERSION=0.13.17
-ARG UV_DIGEST=sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9
-ARG COSIGN_VERSION=3.1.6
-ARG COSIGN_AMD64_SHA256=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
-ARG COSIGN_ARM64_SHA256=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
-ARG FREEHAND_VERSION=0.1.5
+ARG UV_VERSION=0.14.0
+ARG UV_DIGEST=sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f
+ARG COSIGN_VERSION=3.1.7
+ARG COSIGN_AMD64_SHA256=51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
+ARG COSIGN_ARM64_SHA256=c84ae4e7cf6e53144927a255cc74f160d737d916332d2e78eec681ec33b90977
+ARG FREEHAND_VERSION=0.1.6
 ARG TARGETARCH
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -50,7 +50,7 @@ RUN set -eux && \
 COPY --from=uv-src /uv /usr/local/bin/uv
 
 # Managed CPython for the freehand venv — the same pin the hermes variant
-# uses; freehand 0.1.5 is verified against it (this container runs it).
+# uses; freehand 0.1.5 was verified against 3.14.10 when the variant landed.
 # Install dir must be world-readable so the venv's python symlink resolves
 # for the runtime `harness` user.
 ENV UV_PYTHON_INSTALL_DIR=/usr/local/share/uv/python
@@ -110,8 +110,8 @@ RUN --mount=type=secret,id=github_token \
 # dropped again. Reinstate it only if a future pin ships younger than
 # 7 days.
 RUN set -eux && \
-    uv python install --no-cache 3.14.10 \
-    && uv venv /opt/freehand --python 3.14.10 \
+    uv python install --no-cache 3.14.11 \
+    && uv venv /opt/freehand --python 3.14.11 \
     && VIRTUAL_ENV=/opt/freehand uv pip install --no-cache-dir \
         --exclude-newer="$(date -u -d '7 days ago' '+%Y-%m-%dT%H:%M:%SZ')" \
         "freehand-ai==${FREEHAND_VERSION}" \
