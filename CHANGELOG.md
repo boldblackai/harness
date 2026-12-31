@@ -1,5 +1,45 @@
 # Changelog
 
+## [1.17.0] - 2026-12-30
+
+### Summary
+
+Project persistence is now keyed by a project identity file (`.harness/project-id`, created on first run) instead of the working-directory path: renaming a project directory carries its sessions and state with it, while a directory deleted and recreated starts fresh instead of inheriting the old project's persistence. Existing path-keyed persistence directories migrate automatically on first use; non-writable directories fall back to the old path key with a one-line warning.
+
+The wrapped hermes-agent jumps v1.0.6 → v1.1.0 — the "Marquee Release": directed video generation (reference images, clips and audio, first/last frames, storyboards, talking avatars; the FAL picker grows from 21 to 49 models), the Python plugin SDK beta (`hermes_sdk`), computer use that plans several steps at a time, Voice Chat that answers in 1–2 seconds, background compaction, and turns that survive a dropped network. pi moves 1.10.0 → 1.11.0 (decision and image models in `models.json`, Claude Opus 5.6 and Sonnet 5.6, much faster long transcripts and prompts), freehand moves 0.1.5 → 0.1.6, and the weekly sweep refreshes uv, cosign, mise, the managed CPython, and certifi.
+
+### Dependency Updates
+
+- updated @earendil-works/pi-coding-agent from 1.10.0 to 1.11.0
+- updated hermes-agent from v1.0.6 to v1.1.0
+- updated freehand-ai from 0.1.5 to 0.1.6
+- updated uv from 0.13.17 to 0.14.0
+- updated cosign from 3.1.6 to 3.1.7
+- updated mise from 2026.12.10 to 2026.12.16
+- updated the uv-managed CPython from 3.14.10 to 3.14.11
+- updated certifi from 2026.10.19 to 2026.11.20
+
+### Upstream Release Notes
+
+#### @earendil-works/pi-coding-agent 1.10.0 → 1.11.0
+
+**1.11.0** — Decision and image models can be declared in `models.json` (`"type": "classifier"` / `"type": "image"`, plus `classifierModelOverrides` and `imageModelOverrides`), and new models land: Claude Opus 5.6 and Sonnet 5.6 on the `anthropic` provider, and Gemini Helium, now the Google AI Ultra plan's default. Radius picks the model your account recommends while the footer labels credits `(sub)` or `(payg)` and warns on a switch to pay-as-you-go. `@` file completion inserts plain paths, and file tools keep a leading `@` and Unicode spaces in paths (`@types/global.d.ts`, `会議　メモ.md`). Rendering long transcripts takes at most about half a core (frames spaced by their cost) and cursor movement in a 1,000-line prompt drops from 365 ms to 0.5 ms; Markdown links to file paths open as `file://` links.
+
+#### hermes-agent v1.0.6 → v1.1.0
+
+**v1.0.7** — Patch rollup of 148 PRs; full curated notes ship with v1.1.0.
+
+**v1.0.8** — Patch rollup of 416 PRs: share projects across agents, staggered starts for scheduled jobs, webhooks that queue distinct events for a single run, shell hooks that wake idle sessions, and faster CLI streaming, session search, and resuming compressed chats.
+
+**v1.1.0** — The Marquee Release; rolls up and fully documents the v1.0.1–v1.0.8 patch tags (~2,250 merged PRs since v1.0.0). Direct your own videos: reference pictures, clips and audio, first and last frames, camera moves, six-shot storyboards, and talking avatars from a face photo and a recording, plus editing of existing footage (swap a person or object, restyle, extend); FAL video models grow from 21 to 49. The Hermes Plugin SDK (beta) gives Python plugin authors a supported `hermes_sdk` — one decorator turns a typed function into a tool, and `TestHost` runs plugins offline. Computer use plans up to 16 clicks and keystrokes at once (in a matched test, office tasks ran 17% faster for 19% less estimated API cost) and the Mac app no longer needs a separate driver app. Voice Chat's first words come 1.2–2.2 s after you stop talking, down from 8.8–12.5; compaction summaries are written ahead of time so a full chat compacts in ~0.1 s; a dropped network pauses the turn and carries on when it returns, for up to 6 hours; `/goal` runs up to 250 turns and resumes when your reply clears a blocker. `hermes machines` runs commands and edits files on named SSH machines from one chat, per-tool allow/ask/deny approvals cover any tool down to one recipient or action, and agents copy to Hermes Cloud side by side instead of replacing it. New models: Claude Opus 5.6 and Sonnet 5.6, Gemini Helium, and GPT-6.3 Astra, which hears audio and watches video directly. Notable upgrade notes: skills.sh and ClawHub are gone as skill sources (install from GitHub paths instead), revoked skills refuse to load even with `--force`, language servers are opt-in, Docker no longer mounts the home folder as the workspace, and terminal commands no longer see Hermes, plugin, or MCP-header secrets.
+
+### Changes
+
+- 4567e31 deps: bump uv 0.13.17->0.14.0, cosign 3.1.6->3.1.7, mise 2026.12.10->2026.12.16, hermes v1.0.6->v1.1.0, pi 1.10.0->1.11.0, freehand 0.1.5->0.1.6, cpython 3.14.10->3.14.11 (7-day cooldown) (#246)
+- dac8ac4 refactor(adapters): split the four agent adapters out of src/harness.ts into one file per adapter (#245)
+- b0f89bc ci: run the full e2e suite in test:coverage by passing --test to node (#244)
+- 391b636 fix(persistence): key project persistence by a project identity file, not the CWD path (#242)
+
 ## [1.16.1] - 2026-12-24
 
 ### Summary
