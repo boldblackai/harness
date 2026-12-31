@@ -71,18 +71,32 @@ jobs:
         id: changelog
         run: |
           VERSION="${{ steps.version.outputs.version }}"
+          # Match headings with index(), never a dynamic regex: "\[" in an
+          # awk string literal is an undefined escape — the runner's awk drops
+          # the backslash, turning "\[<ver>\]" into a character class that
+          # matches every heading, so the extraction printed the whole
+          # CHANGELOG.md into the release body (v1.17.0 crossed GitHub's
+          # 125,000-character release-body cap and failed with HTTP 422).
           awk -v ver="$VERSION" '
-            /^## \[/ && $0 ~ "\[" ver "\]" { found = 1 }
-            /^## \[/ && found && $0 !~ "\[" ver "\]" { exit }
+            /^## \[/ && index($0, "## [" ver "]") == 1 { found = 1 }
+            /^## \[/ && found && index($0, "## [" ver "]") != 1 { exit }
             found { print }
           ' CHANGELOG.md > /tmp/release-notes.md
           # Fallback if extraction produced nothing
           if [ ! -s /tmp/release-notes.md ]; then
             echo "Release v${VERSION}" > /tmp/release-notes.md
           fi
+          # Guard: GitHub caps release bodies at 125,000 characters. Fail here
+          # with a clear message instead of an HTTP 422 mid-release.
+          NOTES_BYTES=$(wc -c < /tmp/release-notes.md)
+          if [ "$NOTES_BYTES" -gt 120000 ]; then
+            echo "::error::Release notes for v${VERSION} are ${NOTES_BYTES} bytes; GitHub caps release bodies at 125,000 characters. Trim the changelog entry and re-run this job."
+            exit 1
+          fi
+          echo "Release notes: ${NOTES_BYTES} bytes"
           cat /tmp/release-notes.md
 
-      - name: Create GitHub release (triggers Docker build)
+      - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
