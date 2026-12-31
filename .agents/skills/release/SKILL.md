@@ -126,6 +126,20 @@ Omit `### Dependency Updates` and `### Upstream Release Notes` entirely if there
 
 **If it already exists**, insert the new entry immediately after the `# Changelog` header line, before any existing entries.
 
+**Release-body budget — GitHub caps release bodies at 125,000 characters.** `tag-on-merge.yml` posts the extracted changelog entry for this version as the GitHub release body; a body over 125,000 characters fails the run with HTTP 422 ("body is too long"). After writing the entry, run the exact extraction the workflow runs and verify the byte count stays under 120,000 (bytes are a safe upper bound for characters):
+
+```bash
+awk -v ver="<version>" '
+  /^## \[/ && index($0, "## [" ver "]") == 1 { found = 1 }
+  /^## \[/ && found && index($0, "## [" ver "]") != 1 { exit }
+  found { print }
+' CHANGELOG.md | wc -c
+```
+
+If the entry is too large, condense it — the Upstream Release Notes section is the usual bulk — before opening the release PR.
+
+> **Never build the heading match as a dynamic regex.** The pre-v1.17.0 workflow used `$0 ~ "\[" ver "\]"`. `\[` inside an awk string literal is an undefined escape; the runner's awk drops the backslash, so the pattern became the character class `[1.17.0]`, which matches any line containing those characters. The start rule then fired on the first heading and the stop rule never fired, so the "extraction" printed the entire CHANGELOG.md: every release before v1.17.0 shipped a full-changelog release body (v1.16.1's body: 122,163 characters), and v1.17.0 was the first to cross the cap and fail the run. `index($0, "## [" ver "]") == 1` is plain string matching and behaves identically in every awk.
+
 ## Step 5: Bump version in package.json
 
 Edit the `version` field directly in `package.json`. Do not use `npm version` — it creates git commits and tags automatically and would interfere with the release workflow.
@@ -218,6 +232,8 @@ Confirm the workflow succeeded. If it failed, check logs:
 ```bash
 gh run view <run-id> --repo boldblackai/harness --log-failed
 ```
+
+If the run failed with `HTTP 422 ... body is too long (maximum is 125000 characters)`, the changelog entry for this version exceeded GitHub's release-body cap — see the release-body budget in Step 4. The tag and npm publish steps run before release creation and are idempotent, so after trimming the entry the maintainer can create the release directly: `gh release create v<version> --repo boldblackai/harness --title "v<version>" --notes-file <extracted-entry>` (the agent has no upstream write access).
 
 Once the workflow succeeds, verify the package landed on npm **with provenance attestations**:
 
