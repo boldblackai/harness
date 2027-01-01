@@ -161,6 +161,7 @@ if [ "${HARNESS_DESKTOP:-}" = 1 ] && [ "${HARNESS_DESKTOP_SERVE_ONLY:-}" = 1 ]; 
 	socat_pid=$!
 	# shellcheck disable=SC2317,SC2034
 	cleanup() {
+		trap - EXIT INT TERM
 		kill "$socat_pid" "$web_pid" 2>/dev/null || true
 		wait "$socat_pid" "$web_pid" 2>/dev/null || true
 		rm -f "$web_log"
@@ -172,7 +173,6 @@ if [ "${HARNESS_DESKTOP:-}" = 1 ] && [ "${HARNESS_DESKTOP_SERVE_ONLY:-}" = 1 ]; 
 			[ -n "$url" ] && echo "Freehand sign-in: $url"
 		done
 	) &
-	monitor_pid=$!
 	wait "$web_pid"
 	exit $?
 fi
