@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- `harness desktop -a freehand` serves Freehand's web UI through a port-matched socat bridge; implied desktop port publishes now bind to loopback by default for Hermes and Freehand. Explicit `--port 3000:3000` remains the LAN opt-in. The Freehand image installs socat for this bridge.
+
 ## [1.17.0] - 2026-12-30
 
 ### Summary

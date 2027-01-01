@@ -200,18 +200,19 @@ Raw `docker run` note: the provider seeding above runs in *cloud mode*, which th
 
 ### Browser Desktop
 
-`harness desktop` serves the hermes Webapp - the browser-hosted
-Desktop - from the container. It runs no agent command (no TUI): the
-Desktop's browser chat is the interface.
+`harness desktop` serves the hermes Webapp or Freehand web interface from
+the container. It runs no agent command (no TUI): the browser is the
+interface.
 
 ```bash
 harness desktop
 # harness desktop: http://localhost:3000 - sign in: admin / <generated password>
 ```
 
-- `harness desktop` implies `-a hermes` (it errors with any other
-  explicit `-a`) and takes no prompt (it errors with `-p`). It
-  publishes `3000:3000`. If you already publish container port 3000
+- `harness desktop` implies `-a hermes`; `-a freehand` is also supported
+  (other explicit agents error) and it takes no prompt (it errors with
+  `-p`). By default it publishes `127.0.0.1:3000:3000` (loopback only).
+  If you already publish container port 3000
   yourself over TCP or without a protocol suffix (e.g. `--port
   8080:3000`), that publish is used and no extra one is added; a
   udp/sctp publish of container port 3000 does not count.

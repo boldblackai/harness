@@ -16,7 +16,7 @@ setupIfNecessary();
 // ---- `harness desktop`: command contract ------------------------------------
 
 test("desktop with an explicit non-hermes agent errors out", () => {
-  for (const agent of ["pi", "opencode", "freehand"]) {
+  for (const agent of ["pi", "opencode"]) {
     const r = runCli(["desktop", "-a", agent]);
     assert.equal(r.status, 1, `expected exit 1 for -a ${agent}: ${r.stderr}`);
     assert.match(r.stderr, /desktop works only with -a hermes/);
@@ -70,7 +70,7 @@ test("desktop runs no agent command (serve-only) and sets the desktop env", () =
     `expected HARNESS_DESKTOP_HOST_PORT=3000 in: ${a.join(" ")}`,
   );
   assert.ok(
-    a.includes("3000:3000"),
+    a.some((arg) => arg.endsWith(":3000:3000") || arg === "3000:3000"),
     `expected 3000:3000 publish in: ${a.join(" ")}`,
   );
 });
@@ -84,7 +84,7 @@ test("desktop reuses a user tcp publish of container port 3000 (URL follows it)"
     `expected 8080:3000 publish in: ${a.join(" ")}`,
   );
   assert.ok(
-    !a.includes("3000:3000"),
+    !a.some((arg) => arg.endsWith(":3000:3000") || arg === "3000:3000"),
     `3000:3000 must NOT be added when the user publishes container 3000: ${a.join(" ")}`,
   );
   assert.ok(
@@ -98,7 +98,7 @@ test("desktop adds 3000:3000 alongside a publish of an unrelated port", () => {
   assert.equal(r.status, 0, r.stderr);
   const a = runtimeArgsAny(r.stdout);
   assert.ok(a.includes("9999:8080"));
-  assert.ok(a.includes("3000:3000"));
+  assert.ok(a.some((arg) => arg.endsWith(":3000:3000") || arg === "3000:3000"));
   assert.ok(a.includes("HARNESS_DESKTOP_HOST_PORT=3000"));
 });
 
@@ -111,7 +111,7 @@ test("desktop: a udp container-3000 publish does NOT suppress the implied TCP pu
     `expected the udp publish kept in: ${a.join(" ")}`,
   );
   assert.ok(
-    a.includes("3000:3000"),
+    a.some((arg) => arg.endsWith(":3000:3000") || arg === "3000:3000"),
     `udp must NOT suppress the implied TCP publish: ${a.join(" ")}`,
   );
   assert.ok(
@@ -129,7 +129,7 @@ test("desktop: an explicit tcp container-3000 publish still suppresses (URL foll
     `expected the tcp publish in: ${a.join(" ")}`,
   );
   assert.ok(
-    !a.includes("3000:3000"),
+    !a.some((arg) => arg.endsWith(":3000:3000") || arg === "3000:3000"),
     `3000:3000 must NOT be added when a tcp publish covers container 3000: ${a.join(" ")}`,
   );
   assert.ok(
@@ -173,7 +173,9 @@ test("without desktop no desktop env or publish leaks into the run", () => {
   assert.equal(r.status, 0, r.stderr);
   const a = runtimeArgsAny(r.stdout);
   assert.ok(!a.includes("HARNESS_DESKTOP=1"));
-  assert.ok(!a.includes("3000:3000"));
+  assert.ok(
+    !a.some((arg) => arg.endsWith(":3000:3000") || arg === "3000:3000"),
+  );
 });
 
 // ---- `harness desktop`: persistence semantics -------------------------------
