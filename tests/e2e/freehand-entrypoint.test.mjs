@@ -58,7 +58,11 @@ process.umask(0o022);
 // build (the generation RUN fails loudly), not here.
 const SERVICES_FIXTURE = {
   openai: { provider: "openai-responses", api_key_env: "OPENAI_API_KEY" },
-  anthropic: { provider: "anthropic", api_key_env: "ANTHROPIC_API_KEY" },
+  anthropic: {
+    provider: "anthropic",
+    api_key_env: "ANTHROPIC_API_KEY",
+    model: "fixture",
+  },
   openrouter: {
     provider: "openai-chat",
     api_base: "https://openrouter.ai/api/v1",
@@ -106,6 +110,13 @@ function freshRoot() {
     path.join(etc, "freehand-services.json"),
     JSON.stringify(SERVICES_FIXTURE, null, 2),
   );
+  const bin = path.join(root, "bin");
+  mkdirSync(bin);
+  writeFileSync(
+    path.join(bin, "jq"),
+    '#!/usr/bin/env node\nconst fs=require("fs"); const name=process.argv[process.argv.indexOf("--arg")+2]; const data=JSON.parse(fs.readFileSync(process.argv.at(-1),"utf8")); if(data[name]) process.stdout.write(JSON.stringify(data[name])); else process.exit(1);\n',
+    { mode: 0o755 },
+  );
   writeFileSync(path.join(skills, "demo-skill", "SKILL.md"), "# demo\n");
   return {
     root,
@@ -131,7 +142,11 @@ function freshRoot() {
 // `printenv VAR` to observe exported variables.
 function run(t, env = {}, args = ["true"]) {
   return execFileP("bash", [SCRIPT, ...args], {
-    env: { PATH: process.env.PATH, ...t.overrides, ...env },
+    env: {
+      PATH: `${path.join(t.root, "bin")}:${process.env.PATH}`,
+      ...t.overrides,
+      ...env,
+    },
   });
 }
 

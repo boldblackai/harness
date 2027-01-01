@@ -741,16 +741,14 @@ const effectiveEphemeral =
 
 const agentName: AgentName = (() => {
   if (desktopMode) {
-    // The Desktop is a hermes feature: imply -a hermes, and refuse an
-    // explicit other agent rather than silently switching.
-    const requested = argv.agent;
-    if (requested !== undefined && requested !== "hermes") {
+    const requested = argv.agent ?? "hermes";
+    if (requested !== "hermes" && requested !== "freehand") {
       console.error(
-        `harness: desktop works only with -a hermes (got -a "${requested}"); drop -a or pass -a hermes`,
+        `harness: desktop works only with -a hermes or -a freehand (got -a "${requested}")`,
       );
       process.exit(1);
     }
-    return "hermes";
+    return requested;
   }
   const name = argv.agent ?? "pi";
   if (!isAgentName(name)) {
@@ -863,7 +861,7 @@ const desktopHostPort = (() => {
       return match[1];
     }
   }
-  portArgList.push("3000:3000");
+  portArgList.push("127.0.0.1:3000:3000");
   return "3000";
 })();
 

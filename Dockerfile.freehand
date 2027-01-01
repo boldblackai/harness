@@ -7,6 +7,10 @@ FROM ${BASE_IMAGE}
 
 USER root
 
+# Runtime bridge for Freehand Desktop's loopback-only web listener.
+# hadolint ignore=DL3008
+RUN apt-get update -qq && apt-get install -y --no-install-recommends socat && rm -rf /var/lib/apt/lists/*
+
 ARG UV_VERSION=0.14.0
 ARG UV_DIGEST=sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f
 ARG COSIGN_VERSION=3.1.7
