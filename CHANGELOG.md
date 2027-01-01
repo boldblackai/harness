@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.17.1] - 2027-01-01
+
+### Summary
+
+The hermes variant image now installs the `teams` extra of the wrapped hermes-agent, so a deployment that runs the Teams platform can start it straight from the published image: without the extra, hermes' Teams adapter probes for the SDK at boot and stays dark with "No adapter available for teams" (#251, #250). The extra rides hermes' own pins at the unchanged v1.1.0 tag (`microsoft-teams-apps==2.3.0`, `aiohttp==3.14.5`). CI is also fixed: the release-notes extraction that failed the v1.17.0 release run now scopes the GitHub release body to the version's own changelog entry and fails fast if the entry would cross GitHub's 125,000-character body cap (#248).
+
+### Dependency Updates
+
+- added the `teams` extra to the hermes-agent install in `Dockerfile.hermes` — `microsoft-teams-apps==2.3.0` and `aiohttp==3.14.5` via hermes' own pins at v1.1.0; the hermes-agent version itself is unchanged
+
+### Changes
+
+- b2da937 deps: add the teams extra to the hermes install (#251)
+- d2c4f6a fix(ci): scope release notes to the version entry and guard the 125k body cap (#248)
+
 ## [1.17.0] - 2026-12-30
 
 ### Summary
