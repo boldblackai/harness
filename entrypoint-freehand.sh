@@ -85,7 +85,11 @@ if [ -n "${HARNESS_CLOUD_MODE:-}" ]; then
 		# genuine edits.
 		service_seed() {
 			local seed
-			seed=$(jq -ec --arg name "$1" '.[$name]' "$SERVICES_FILE" 2>/dev/null) || {
+			if command -v jq >/dev/null 2>&1; then
+				seed=$(jq -ec --arg name "$1" '.[$name]' "$SERVICES_FILE" 2>/dev/null)
+			else
+				seed=$(node -e 'process.stdout.write(JSON.stringify(require(process.argv[1])[process.argv[2]]))' "$SERVICES_FILE" "$1" 2>/dev/null)
+			fi || {
 				echo "harness: no '$1' preset in $SERVICES_FILE (generated at image build from freehand's SERVICES table)" >&2
 				return 1
 			}
@@ -147,5 +151,29 @@ fi
 # No self-update suppression needed (#100): freehand has no startup
 # version check; `freehand update` is a manual subcommand that fails
 # harmlessly against the root-owned /opt/freehand venv.
+
+if [ "${HARNESS_DESKTOP:-}" = 1 ] && [ "${HARNESS_DESKTOP_SERVE_ONLY:-}" = 1 ]; then
+	port="${HARNESS_DESKTOP_HOST_PORT:-3000}"
+	web_log=$(mktemp)
+	freehand web --port 3000 >"$web_log" 2>&1 &
+	web_pid=$!
+	socat "TCP-LISTEN:3000,bind=0.0.0.0,reuseaddr,fork" "TCP:127.0.0.1:3000" &
+	socat_pid=$!
+	cleanup() {
+		kill "$socat_pid" "$web_pid" 2>/dev/null || true
+		wait "$socat_pid" "$web_pid" 2>/dev/null || true
+		rm -f "$web_log"
+	}
+	trap cleanup EXIT INT TERM
+	(
+		while [ ! -s "$web_log" ]; do sleep 0.2; done
+		grep -Eo 'https?://[^[:space:]]+' "$web_log" | head -n 1 | sed "s/localhost:[0-9][0-9]*/localhost:${port}/" | while IFS= read -r url; do
+			[ -n "$url" ] && echo "Freehand sign-in: $url"
+		done
+	) &
+	monitor_pid=$!
+	wait "$web_pid"
+	exit $?
+fi
 
 exec "$@"
