@@ -54,13 +54,13 @@ ENV PATH=$PNPM_HOME/bin:$PNPM_HOME:$PATH
 RUN set -eux; \
     corepack enable; \
     attempt=1; \
-    until corepack prepare pnpm@12.30.0 --activate; do \
+    until corepack prepare pnpm@12.31.0 --activate; do \
         if [ "$attempt" -ge 5 ]; then echo "corepack prepare failed after $attempt attempts" >&2; exit 1; fi; \
         echo "corepack prepare attempt $attempt failed; retrying in 15s"; \
         attempt=$((attempt+1)); sleep 15; \
     done; \
     attempt=1; \
-    until pnpm install -g @earendil-works/pi-coding-agent@1.11.0; do \
+    until pnpm install -g @earendil-works/pi-coding-agent@1.12.0; do \
         if [ "$attempt" -ge 5 ]; then echo "pnpm install failed after $attempt attempts" >&2; exit 1; fi; \
         echo "pnpm install attempt $attempt failed; retrying in 15s"; \
         attempt=$((attempt+1)); sleep 15; \
@@ -73,10 +73,10 @@ RUN set -eux; \
 COPY pi/models.json /etc/harness/pi-defaults/models.json
 
 # Install mise (polyglot version manager)
-# Checksums from: https://github.com/jdx/mise/releases/download/v2026.12.16/SHASUMS256.txt
-ENV MISE_VERSION=2026.12.16
-ENV MISE_AMD64_SHA256=18b1203efc742337a38bac69d0ad0e083ac1209c1f0f5ba63d69cce79d5cc3c5
-ENV MISE_ARM64_SHA256=2080b1cbac90a3a6304233138ef5387229c03da188a063cc1aa3ff02b532ce2f
+# Checksums from: https://github.com/jdx/mise/releases/download/v2026.12.19/SHASUMS256.txt
+ENV MISE_VERSION=2026.12.19
+ENV MISE_AMD64_SHA256=0ac81ba56d0b4fbe8830b1baf795ff40f98cde7ee930433d6b377f94dabad238
+ENV MISE_ARM64_SHA256=82007d83212d1ff054828269b6a5fcffc6036361c2af0d39b11b3a7891fdc868
 RUN set -eux && \
     ARCH="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     case "${ARCH}" in \
